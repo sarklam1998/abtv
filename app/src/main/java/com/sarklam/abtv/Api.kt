@@ -94,8 +94,15 @@ class Api(val session: Session) {
         val d = get("web-interface/popular", "pn" to page, "ps" to 20).jsonObject
         return Page(d.array("list").videos(), d.str("no_more") != "true")
     }
-    suspend fun rank(rid: Int) = Page(get("web-interface/ranking/v2", "rid" to rid, "type" to "all",
-        signed = true).jsonObject.array("list").videos())
+    suspend fun rank(kind: Int): Page {
+        val data = when (kind) {
+            3 -> get("web-interface/popular/precious", "page_size" to 50, "page" to 1)
+            4 -> get("web-interface/ranking/v2", "rid" to 0, "type" to "all", signed = true)
+            else -> get("web-interface/popular", "pn" to 1, "ps" to 50)
+        }.jsonObject.array("list")
+        val metric = listOf("view", "like", "coin").getOrNull(kind)
+        return Page(if (metric == null) data.videos() else data.ranked(metric))
+    }
     suspend fun search(term: String, page: Int): Page {
         val d = get("web-interface/wbi/search/type", "keyword" to term, "search_type" to "video",
             "page" to page, signed = true).jsonObject

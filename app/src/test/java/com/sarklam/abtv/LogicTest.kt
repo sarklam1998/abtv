@@ -62,4 +62,22 @@ class LogicTest {
         assertEquals(video.urls.first(), doc.getElementsByTagName("BaseURL").item(0).textContent)
         assertEquals("16-90", doc.getElementsByTagName("SegmentBase").item(0).attributes.getNamedItem("indexRange").nodeValue)
     }
+    @Test fun rankingSortsNumericallyAndIgnoresDuplicateAndInvalidEntries() {
+        val rows = json.parseToJsonElement("""{"list":[
+            {"bvid":"BV1","title":"甲","stat":{"like":9,"view":100}},
+            {"bvid":"BV2","title":"乙","stat":{"like":11,"view":20}},
+            {"bvid":"BV2","title":"乙","stat":{"like":11,"view":20}},
+            {"title":"失效视频","stat":{"like":120}}]}""").jsonObject.array("list")
+        assertEquals(listOf("BV2","BV1"), rows.ranked("like").map { it.id })
+        assertEquals(listOf("BV1","BV2"), rows.ranked("view").map { it.id })
+    }
+    @Test fun cloudShapes() {
+        val rows = json.parseToJsonElement("""{"list":[
+          {"title":"收藏","bvid":"BVfav","upper":{"name":"收藏作者"},"cnt_info":{"play":11000}},
+          {"title":"历史","history":{"bvid":"BVhis"},"author_name":"历史作者"},
+          {"title":"非视频","history":{"business":"article"}}]}""").jsonObject.array("list").videos()
+        assertEquals(2, rows.size)
+        assertEquals("历史作者", rows.last().creator)
+        assertEquals(11000L, rows.first().views)
+    }
 }

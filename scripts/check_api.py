@@ -50,7 +50,8 @@ if __name__ == '__main__':
     assert dash['video'] and dash['audio']
     print('DASH 视频 / 音频', len(dash['video']), len(dash['audio']))
     print('相关', len(api('web-interface/archive/related', bvid=bvid)))
-    print('排行', len(api('web-interface/ranking/v2', True, rid=0, type='all')['list']))
+    print('热门排行样本', len(api('web-interface/popular', pn=1, ps=50)['list']))
+    print('入站必刷', len(api('web-interface/popular/precious', page_size=50, page=1)['list']))
     for track in [dash['video'][0], dash['audio'][0]]:
         assert track.get('SegmentBase', {}).get('Initialization')
         assert track['SegmentBase']['indexRange']

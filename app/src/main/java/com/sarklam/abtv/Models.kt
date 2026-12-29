@@ -58,6 +58,9 @@ fun JsonObject.video(): Video {
 fun JsonArray.videos() = filterIsInstance<JsonObject>().map { it.video() }
     .filter { it.id.startsWith("BV") && it.title.isNotBlank() }.distinctBy { it.id }
 
+fun JsonArray.ranked(metric: String) = JsonArray(filterIsInstance<JsonObject>()
+    .sortedByDescending { it.obj("stat").num(metric) }).videos()
+
 fun JsonObject.detail(): Detail {
     val pages = array("pages").map {
         val p = it.jsonObject

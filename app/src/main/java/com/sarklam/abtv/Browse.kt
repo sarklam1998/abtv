@@ -16,13 +16,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.*
 import coil.compose.AsyncImage
 
-private val ranks = listOf(0 to "全站", 1 to "动画", 3 to "音乐", 4 to "游戏", 36 to "知识", 188 to "科技", 160 to "生活")
+private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数", 3 to "入站必刷", 4 to "全站榜")
 
 @Composable fun ColumnScope.Browse(nav: Navigator, rail: FocusRequester) {
     val tab = nav.tab
     val feed = nav.feeds[tab]
     val header = remember { FocusRequester() }
     val previous = remember { FocusRequester() }
+    val input = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val library = nav.library
     val account = nav.account
@@ -34,7 +35,11 @@ private val ranks = listOf(0 to "全站", 1 to "动画", 3 to "音乐", 4 to "�
     val columns = library.options.columns
     fun submit(text: String) {
         val query = text.trim()
-        if (query.isEmpty()) return
+        if (query.isEmpty()) {
+            input.requestFocus()
+            keyboard?.show()
+            return
+        }
         keyboard?.hide()
         nav.input = query; nav.query = query
         library.search(query)
@@ -44,8 +49,10 @@ private val ranks = listOf(0 to "全站", 1 to "动画", 3 to "音乐", 4 to "�
     LaunchedEffect(nav.rail) {
         if (!nav.rail) {
             withFrameNanos { }
-            if (feed.selected.isEmpty() || !runCatching { previous.requestFocus() }.getOrDefault(false)) {
-                header.requestFocus()
+            val restored = (feed.selected.isNotEmpty() || tab == 0) &&
+                runCatching { previous.requestFocus() }.getOrDefault(false)
+            if (!restored) {
+                if (searching) input.requestFocus() else header.requestFocus()
             }
         }
     }
@@ -53,10 +60,11 @@ private val ranks = listOf(0 to "全站", 1 to "动画", 3 to "音乐", 4 to "�
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Label(listOf("热门视频", "排行榜", "搜索", "我的")[tab], 25, bold = true)
         if (tab == 0) Label("全站热门", 14, Mint)
+        if (tab == 1 && nav.rank <= 2) Label("按热门前 50 条统计", 14, Mint)
         if (tab == 2) {
             var editing by remember { mutableStateOf(false) }
             BasicTextField(nav.input, { nav.input = it.take(80) },
-                Modifier.weight(1f).onFocusChanged { editing = it.isFocused }
+                Modifier.weight(1f).focusRequester(input).onFocusChanged { editing = it.isFocused }
                     .background(Panel, Corners).border(2.dp, if (editing) Mint else Panel, Corners)
                     .padding(13.dp, 10.dp),
                 textStyle = TextStyle(color = White, fontSize = 16.sp), singleLine = true,
@@ -136,12 +144,12 @@ private val ranks = listOf(0 to "全站", 1 to "动画", 3 to "音乐", 4 to "�
                 val progress = watched.getOrNull(i)
                 val ref = progress?.cid?.toString() ?: v.id
                 val badge = when {
-                    tab == 1 -> "TOP  ${i + 1}"
+                    tab == 1 && nav.rank != 3 -> "TOP  ${i + 1}"
                     progress != null -> "P${progress.part + 1}  " +
                         if (progress.resume > 0) clock(progress.ms / 1000) else "已看完"
                     else -> ""
                 }
-                VideoCard(v, badge, Modifier.then(if (ref == feed.selected) Modifier.focusRequester(previous) else Modifier)
+                VideoCard(v, badge, Modifier.then(if (ref == feed.selected || (i == 0 && feed.selected.isEmpty())) Modifier.focusRequester(previous) else Modifier)
                     .onPreviewKeyEvent {
                         if (i % columns == 0 && it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft)
                             rail.requestFocus() else false

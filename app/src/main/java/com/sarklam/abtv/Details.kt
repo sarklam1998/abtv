@@ -1,6 +1,5 @@
 package com.sarklam.abtv
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -23,6 +22,7 @@ import coil.compose.AsyncImage
         error = ""; relatedError = ""
         if (entry.detail == null) attempt { nav.api.detail(entry.id) }
             .onSuccess { entry.detail = it }.onFailure { error = it.display() }
+        if (refresh > 0 && entry.detail != null) entry.grid.scrollToItem(0)
         if (entry.detail != null && entry.related == null) attempt { nav.api.related(entry.id) }
             .onSuccess { entry.related = it }.onFailure { relatedError = it.display() }
     }
@@ -41,7 +41,7 @@ import coil.compose.AsyncImage
     val focus = remember { FocusRequester() }
     val intro = remember { FocusRequester() }
     fun Modifier.initial(id: String) = if (id == target) focusRequester(focus) else this
-    LaunchedEffect(detail) {
+    LaunchedEffect(detail, refresh) {
         withFrameNanos { }
         if (!runCatching { focus.requestFocus() }.getOrDefault(false)) {
             entry.grid.scrollToItem(0)
@@ -93,7 +93,10 @@ import coil.compose.AsyncImage
         }
         if (entry.related.isNullOrEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             when {
-                relatedError.isNotEmpty() -> Status(relatedError, { intro.requestFocus(); refresh++ })
+                relatedError.isNotEmpty() -> Status(relatedError, {
+                    entry.focus = "play"
+                    refresh++
+                })
                 entry.related == null -> Status("正在加载…")
                 else -> Status("暂无相关视频")
             }

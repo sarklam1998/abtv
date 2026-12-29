@@ -124,6 +124,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     LaunchedEffect(streams, quality) {
         val data = streams ?: return@LaunchedEffect
         val start = if (started) player.currentPosition else resume
+        if (data.lengthMs > 0) duration = data.lengthMs
         val autoPlay = !started || player.playWhenReady || player.playerError != null
         loading = true
         attempt {
@@ -156,12 +157,12 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     val actions = listOf(if (ended) "重播" else if (playing) "暂停" else "播放",
         data?.let { qualityName(it.pick(quality).id) } ?: "清晰度",
         "$speed ×", if (enabled) "弹幕 开" else "弹幕 关", "选集", if (next) "下一 P" else "从头看")
-    val choices = when (action) {
+    val choices = remember(data, action) { when (action) {
         1 -> data?.videos.orEmpty().map { qualityName(it.id) }
         2 -> speeds.map { "$it ×" }
         4 -> detail.parts.mapIndexed { i, p -> "P${i+1}   ${p.title}" }
         else -> emptyList()
-    }
+    } }
     fun pauseOrPlay() {
         if (ended) { player.seekTo(0); player.play() }
         else if (player.playWhenReady) player.pause() else player.play()
@@ -175,6 +176,8 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     fun ok() {
         if (error.isNotEmpty()) {
             streams = null; retry++; mode = Mode.Timeline
+        } else if (data == null) {
+            mode = Mode.Timeline
         } else if (mode == Mode.Choices) {
             when (action) {
                 1 -> data?.videos?.getOrNull(choice)?.let { onQuality(it.id) }

@@ -1,0 +1,103 @@
+package com.sarklam.abtv
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.lazy.grid.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+
+@Composable fun Details(nav: Navigator, entry: Entry) {
+    var refresh by remember { mutableIntStateOf(0) }
+    var error by remember { mutableStateOf("") }
+    var relatedError by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    val detail = entry.detail
+    LaunchedEffect(refresh) {
+        error = ""; relatedError = ""
+        if (entry.detail == null) attempt { nav.api.detail(entry.id) }
+            .onSuccess { entry.detail = it }.onFailure { error = it.display() }
+        if (entry.detail != null && entry.related == null) attempt { nav.api.related(entry.id) }
+            .onSuccess { entry.related = it }.onFailure { relatedError = it.display() }
+    }
+    if (detail == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (error.isEmpty()) Status("正在获取视频详情…") else Status(error, { refresh++ }, true)
+        }
+        return
+    }
+    val video = detail.video
+    val history = nav.library.history.firstOrNull {
+        it.video.id == video.id && (entry.cid == null || entry.cid == it.cid)
+    }
+    val part = detail.parts.indexOfFirst { it.cid == (entry.cid ?: history?.cid) }.coerceAtLeast(0)
+    val target = remember { entry.focus }
+    val focus = remember { FocusRequester() }
+    val intro = remember { FocusRequester() }
+    fun Modifier.initial(id: String) = if (id == target) focusRequester(focus) else this
+    LaunchedEffect(detail) {
+        withFrameNanos { }
+        if (!runCatching { focus.requestFocus() }.getOrDefault(false)) {
+            entry.grid.scrollToItem(0)
+            withFrameNanos { }
+            intro.requestFocus()
+        }
+    }
+    LazyVerticalGrid(GridCells.Fixed(nav.library.options.columns), state = entry.grid,
+        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(34.dp, 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                AsyncImage(video.image, video.title, Modifier.fillMaxWidth(.43f).aspectRatio(16f/9)
+                    .clip(Corners).background(Panel), contentScale = ContentScale.Crop)
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Label(video.title, 23, bold = true, lines = 2)
+                    Label("UP  ·  ${video.creator}", 16, Mint, true)
+                    Label("${count(video.views)} 播放    ${count(detail.likes)} 赞    ${count(detail.coins)} 投币    ${count(detail.comments)} 弹幕", 14, Soft)
+                    Label(detail.desc.ifBlank { "暂无简介" }, 14, Soft, lines = 2)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        val resume = history?.resume ?: 0
+                        Pill(if (resume > 0) "▷  续播 P${part+1}  ${clock(resume/1000)}" else "▷  立即播放",
+                            Modifier.focusRequester(intro).initial("play"), true, { entry.focus = "play" }) {
+                            nav.playing = part
+                        }
+                        Pill("完整简介", Modifier.initial("summary"), onFocus = { entry.focus = "summary" }) {
+                            expanded = true
+                        }
+                    }
+                }
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Label("选集  ·  ${detail.parts.size} P", 18, bold = true)
+                LazyRow(state = entry.parts, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(4.dp)) {
+                    itemsIndexed(detail.parts) { index, p ->
+                        Pill("P${index + 1}   ${p.title}   ${clock(p.seconds)}", Modifier.widthIn(max = 290.dp)
+                            .initial("p$index"), part == index, { entry.focus = "p$index" }) { nav.playing = index }
+                    }
+                }
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) { Label("相关推荐", 19, bold = true) }
+        items(entry.related.orEmpty(), key = { it.id }) { v ->
+            VideoCard(v, modifier = Modifier.initial(v.id), focus = { entry.focus = v.id }) { nav.open(v) }
+        }
+        if (entry.related.isNullOrEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+            when {
+                relatedError.isNotEmpty() -> Status(relatedError, { intro.requestFocus(); refresh++ })
+                entry.related == null -> Status("正在加载…")
+                else -> Status("暂无相关视频")
+            }
+        }
+    }
+    if (expanded) InfoDialog(video.title, detail.desc.ifBlank { "暂无简介" }) { expanded = false }
+}

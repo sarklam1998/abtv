@@ -1,0 +1,149 @@
+package com.sarklam.abtv
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
+import androidx.core.view.*
+import androidx.tv.material3.*
+import coil.Coil
+import coil.ImageLoader
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        val api = Api(Session(applicationContext))
+        Coil.setImageLoader(ImageLoader.Builder(applicationContext).okHttpClient(api.publicClient).build())
+        val library = Library(applicationContext)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Night)) {
+                App(remember { Navigator(api, library) })
+            }
+        }
+    }
+}
+
+class Feed {
+    var list by mutableStateOf(emptyList<Video>())
+    var page by mutableIntStateOf(1)
+    var more by mutableStateOf(true)
+    var error by mutableStateOf("")
+    var version by mutableIntStateOf(0)
+    var selected by mutableStateOf("")
+    var grid = LazyGridState()
+    fun reset() {
+        list = emptyList(); page = 1; more = true; error = ""; selected = ""
+        grid = LazyGridState(); version++
+    }
+}
+class Entry(val id: String, val cid: Long?) {
+    var detail by mutableStateOf<Detail?>(null)
+    var related by mutableStateOf<List<Video>?>(null)
+    val grid = LazyGridState()
+    val parts = LazyListState()
+    var focus = "play"
+}
+class Navigator(val api: Api, val library: Library) {
+    var tab by mutableIntStateOf(0)
+    var rail by mutableStateOf(true)
+    val feeds = List(5) { Feed() }
+    var rank by mutableIntStateOf(0)
+    var input by mutableStateOf("")
+    var query by mutableStateOf("")
+    var mine by mutableIntStateOf(0)
+    var folder by mutableLongStateOf(0)
+    var account by mutableStateOf<Account?>(null)
+    var accountError by mutableStateOf("")
+    var login by mutableStateOf(false)
+    val stack = mutableStateListOf<Entry>()
+    var playing by mutableStateOf<Int?>(null)
+    val settings = LazyListState()
+    var settingIndex by mutableIntStateOf(0)
+    fun open(v: Video, cid: Long? = null) { stack.add(Entry(v.id, cid)) }
+    fun logout() {
+        api.session.clear()
+        account = null; accountError = ""; mine = 0; folder = 0; feeds[3].reset()
+    }
+}
+
+private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Default.Star,
+    "搜索" to Icons.Default.Search, "我的" to Icons.Default.Person, "设置" to Icons.Default.Settings)
+
+@Composable private fun App(nav: Navigator) {
+    val current = nav.stack.lastOrNull()
+    val playing = nav.playing
+    val rail = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        attempt { nav.api.account() }.onSuccess { nav.account = it }.onFailure { nav.accountError = it.display() }
+    }
+    BackHandler(nav.login || current != null || !nav.rail || nav.tab != 0) {
+        when {
+            nav.login -> nav.login = false
+            playing != null -> nav.playing = null
+            current != null -> nav.stack.removeAt(nav.stack.lastIndex)
+            !nav.rail -> rail.requestFocus()
+            else -> nav.tab = 0
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xff14283b), Night, Night)))) {
+        when {
+            nav.login -> Login(nav)
+            playing != null && current != null -> PlayerScreen(nav, current.detail!!, playing)
+            current != null -> key(current) { Details(nav, current) }
+            else -> Row(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxHeight().width(118.dp).background(Color(0x9907101d))
+                    .padding(horizontal = 12.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(painterResource(R.drawable.mark), null, Modifier.size(32.dp))
+                        Label("abtv", 21, bold = true)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    tabs.forEachIndexed { i, (name, icon) ->
+                        val active = nav.tab == i
+                        Target({ nav.tab = i; nav.rail = false },
+                            Modifier.fillMaxWidth().then(if (active) Modifier.focusRequester(rail) else Modifier)
+                                .onPreviewKeyEvent {
+                                    if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionRight) {
+                                        nav.tab = i; nav.rail = false; true
+                                    } else false
+                                }, active, onFocus = { nav.rail = true }) { tint ->
+                            Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(icon, null, Modifier.size(19.dp), tint)
+                                Label(name, 16, tint, true)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Label(nav.account?.name ?: "访客模式", 13, Soft)
+                }
+                LaunchedEffect(nav.rail, nav.tab) { if (nav.rail) rail.requestFocus() }
+                key(nav.tab) {
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 22.dp)
+                        .onFocusChanged { if (it.hasFocus) nav.rail = false }.focusGroup()) {
+                        if (nav.tab == 4) Settings(nav) else Browse(nav, rail)
+                    }
+                }
+            }
+        }
+    }
+}

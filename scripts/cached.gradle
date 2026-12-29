@@ -1,0 +1,9 @@
+// Optional offline repository for this cloud workstation. Standard builds use settings.gradle.
+settingsEvaluated { s ->
+    def local = new File(gradle.gradleUserHomeDir, "abtv-maven")
+    if (!local.isDirectory()) throw new GradleException("缺少本机依赖缓存，请使用普通在线构建")
+    [s.pluginManagement.repositories, s.dependencyResolutionManagement.repositories].each { repos ->
+        repos.clear()
+        repos.maven { url = local.toURI() }
+    }
+}

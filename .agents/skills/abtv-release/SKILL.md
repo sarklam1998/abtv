@@ -32,14 +32,14 @@ description: 为 abtv 准备版本、构建编号、更新日志、双 ABI Andro
 
 ## 构建与发布
 
-1. `./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:assembleRelease`。本机低内存时可用 `scripts/build-cached.sh`。在临时 x86_64 Debug 环境检查安装、启动、截图和方向键焦点。Release 只保留 arm64-v8a 和 armeabi-v7a。
+1. `./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease`。本机低内存时可用 `scripts/build-cached.sh`。最低 Android 9（API 28）。本地只做静态验收，设备测试由监督方安排。Release 只保留 arm64-v8a 和 armeabi-v7a。
 2. 本机执行 `scripts/sign.sh /home/hatch/workspace/abtv-signing`，复用现有证书。保持签名材料在仓库外，说明文件和密钥库权限 600。不要在命令行参数、日志、缓存归档或提交中泄露密码。CI 使用 KEYSTORE_BASE64（PKCS12 单行编码）、KEYSTORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD。缺少密钥或指纹不符时停止，禁止自动换证。
 3. Sentry 组织 sarklam，项目 abtv。SENTRY_DSN 通过 GitHub Secret 或本机工程外文件注入。空值关闭上报，正式发版检查注入状态，勿打印值。禁传 Cookie、账号、请求 URL、截图、二维码和异常消息。
-4. 运行 `scripts/verify.sh`，比对 aapt2 的版本、包名、双入口和单一 ABI，核对 zipalign、apksigner、两包证书和 SHA256SUMS。核对最新 APK 能覆盖上一个正式包。
+4. 运行 `scripts/verify.sh`，比对 aapt2 的版本、包名、双入口和单一 ABI，核对 zipalign、apksigner、两包证书和 SHA256SUMS。对比上版包名、签名证书和 versionCode，确认满足覆盖升级条件。
 5. 确定发布提交后用 `python3 scripts/version.py check-tag "v$(cat VERSION)"` 核对。授权发布时创建同名 Git 标签，仅推送该标签。当前工作区由监督方负责恢复与推送，遵守移交安排。GitHub Actions 只在 v* 标签推送或选择标签手动触发。失败先查对应日志，不覆盖已有 Release，不移动已发布标签。
 
 ## 发版后
 
-在 GitHub 比对标签目标、更新说明和附件。下载两份 APK、SHA256SUMS、build.number 至干净目录，运行 `sha256sum -c SHA256SUMS`，重新核对目标系统、架构、编号、证书和安装启动。确认 Sentry 版本归属及隐私过滤。记录未覆盖项。
+在 GitHub 比对标签目标、更新说明和附件。下载两份 APK、SHA256SUMS、build.number 至干净目录，运行 `sha256sum -c SHA256SUMS`，重新核对目标系统、架构、编号、证书。确认 Sentry 版本归属及隐私过滤。记录未覆盖项。
 
 将来实现应用内更新时，按系统 ABI 选包，以 versionCode 判新旧，校验包名、签名连续性、可靠来源和完整性。考虑分批、失败重试、降级保护与 Android 安装授权。当前版本不加入更新客户端。

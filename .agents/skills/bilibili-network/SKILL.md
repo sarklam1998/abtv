@@ -32,5 +32,5 @@ WBI 从 `web-interface/nav` 取 wbi_img，访客 code=-101 也可能有数据。
 
 1. 在参考仓库用 `git rev-parse --short HEAD` 记录目标快照，对照上次记录执行 `git diff <旧提交> HEAD -- lib/services/api lib/services/btr`。只读目录不做 pull。逐项检查 URL、参数、签名、响应、超时和登录状态差异。
 2. 在 Endpoint 和 Api 收敛变更，更新对应解析器和 `scripts/check_api.py`。保留旧字段兼容和匿名路径，给修改增加合成数据测试。
-3. 执行 `./gradlew :network:test :app:testDebugUnitTest`。需要时运行一次 `python3 scripts/check_api.py`，仅记录状态和数量。检查首页、搜索、详情、错误重试和返回焦点。模拟器无需跑播放性能。
+3. 执行 `./gradlew :network:test :app:testDebugUnitTest`。优先用离线样例核对请求参数、签名、解析与失败重试，本地验收无需联网或启动设备。
 4. 把新快照、变更和验证情况写进本文件或更新日志。不要向 Sentry 传入原始请求或异常文本。

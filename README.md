@@ -2,7 +2,7 @@
 
 ![abtv](app/src/main/res/drawable-xhdpi/banner.png)
 
-非官方哔哩哔哩 Android TV 客户端，包名 `com.sarklam.abtv`。横屏、简体中文、深色界面。支持 Android 7.0（API 24）及以上，电视桌面和普通桌面均有入口。无需触摸屏。
+非官方哔哩哔哩 Android TV 客户端，包名 `com.sarklam.abtv`。横屏、简体中文、深色界面。支持 Android 9（API 28）及以上，电视桌面和普通桌面均有入口。无需触摸屏。
 
 ## 安装与操作
 
@@ -39,7 +39,7 @@ DSN 通过 Gradle 属性 SENTRY_DSN、同名环境变量或工程外 `../abtv-si
 
 [发布工作流](.github/workflows/release.yml) 只接受推送 v* 标签或手动选择标签运行，校验标签与 VERSION 一致，普通分支提交和 PR 不触发。CI 从上一份 Release 读取编号，验证两份 APK 后创建 GitHub Release，附加校验和及 build.number。已存在的 Release 不会被覆盖。四个签名 Secret 为 KEYSTORE_BASE64、KEYSTORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD。SENTRY_DSN 独立注入构建步骤。
 
-维护说明见 [网络 skill](.agents/skills/bilibili-network/SKILL.md) 和 [发版 skill](.agents/skills/abtv-release/SKILL.md)。本机 .agents 只读，两个文件已纳入 Git 树，可在恢复后的仓库查看。
+维护说明见 [网络 skill](.agents/skills/bilibili-network/SKILL.md) 和 [发版 skill](.agents/skills/abtv-release/SKILL.md)。本机 .agents 只读，两个文件已纳入 Git 树，可在恢复后的仓库查看。本地交付目录 releases/skills/ 另存一份副本。
 
 ## 工程与构建
 
@@ -55,7 +55,7 @@ export ANDROID_HOME=/home/hatch/workspace/tools/android-sdk
 export GRADLE_USER_HOME=/home/hatch/workspace/tools/gradle-home
 export PATH="$JAVA_HOME/bin:$ANDROID_HOME/platform-tools:$PATH"
 export JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true"
-./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:assembleRelease
+./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
 scripts/sign.sh /home/hatch/workspace/abtv-signing
 scripts/verify.sh
 ```
@@ -70,10 +70,10 @@ Release 构建输出未签名双包到 `app/build/outputs/apk/release/`。签名
 
 ## 选择与限制
 
-- 保留 minSdk 24 以兼容旧盒子。使用 Compose 标准 Lazy 网格和自绘焦点样式。图标采用原创小写 a、播放三角与橙色光点，由 Pillow 绘制，源图和可重生成脚本位于 `art/`。重绘需 Pillow 和 DejaVu Sans Bold。
+- 最低版本为 Android 9（minSdk 28）。使用 Compose 标准 Lazy 网格和自绘焦点样式。图标采用原创小写 a、播放三角与橙色光点，由 Pillow 绘制，源图和可重生成脚本位于 `art/`。重绘需 Pillow 和 DejaVu Sans Bold。
 - 分区榜接口连续返回 -352，因此采用热门样本排序、入站必刷和独立全站榜入口。全站榜曾返回 100 条，也可能受限。非官方公开接口可能变更或触发风控。清晰度、地区、会员和付费限制以平台实际返回为准。仅支持返回可用 DASH 的普通视频。
 - 弹幕来自 XML 接口，按播放时间显示七行滚动弹幕，密集时会丢弃过量消息。未实现高级特效、完整分段弹幕或弹幕发送。不同设备解码能力和 CDN 连通性可能影响播放。
-- 模拟器冒烟范围为安装、启动、截图和方向键焦点，具体结果见交付目录 verification.txt。未完成真机遥控器、硬解音画同步、真实扫码授权和登录后数据验收。安装后建议复核搜索输入、从相关推荐返回、长按快进、切清晰度、下一 P、后台暂停、续播、退出登录及清除历史。
+- 本版仅做静态验收，记录见 `releases/verification.txt`。安装、启动、遥控器焦点和播放效果留待监督方在云手机上验证。
 
 ## 参考与许可
 

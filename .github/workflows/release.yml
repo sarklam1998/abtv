@@ -55,7 +55,7 @@ jobs:
       - name: Test and package both ABIs
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-        run: ./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:assembleRelease
+        run: ./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
       - name: Sign and verify
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

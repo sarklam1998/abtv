@@ -75,7 +75,7 @@ val qualities = linkedMapOf(16 to "360P", 32 to "480P", 64 to "720P", 74 to "720
 val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 fun qualityName(id: Int) = qualities[id] ?: "画质 $id"
 data class Track(val id: Int, val urls: List<String>, val codec: String, val bandwidth: Long,
-                 val init: String, val index: String, val width: Long, val height: Long)
+                 val init: String, val index: String, val width: Long, val height: Long, val fps: Double = -1.0)
 data class Streams(val lengthMs: Long, val videos: List<Track>, val audio: Track?) {
     fun pick(target: Int): Track {
         val choices = videos.sortedBy { it.id }
@@ -90,9 +90,11 @@ private fun JsonObject.track(): Track? {
         .map { it.secure() }.filter { it.isNotBlank() }.distinct().sortedBy { "mcdn." in it }
     if (urls.isEmpty()) return null
     val seg = obj("SegmentBase").ifEmpty { obj("segment_base") }
+    val rate = str("frameRate").ifBlank { str("frame_rate") }.split('/')
+    val fps = (rate.first().toDoubleOrNull() ?: -1.0) / (rate.getOrNull(1)?.toDoubleOrNull() ?: 1.0)
     return Track(num("id").toInt(), urls, str("codecs"), num("bandwidth"),
         seg.str("Initialization").ifEmpty { seg.str("initialization") },
-        seg.str("indexRange").ifEmpty { seg.str("index_range") }, num("width"), num("height"))
+        seg.str("indexRange").ifEmpty { seg.str("index_range") }, num("width"), num("height"), fps.takeIf { it.isFinite() && it > 0 } ?: -1.0)
 }
 
 fun JsonObject.streams(supported: (Track) -> Boolean): Streams {
@@ -101,7 +103,8 @@ fun JsonObject.streams(supported: (Track) -> Boolean): Streams {
         .filter(supported).sortedBy { !it.codec.startsWith("avc") }
         .distinctBy { it.id }.sortedByDescending { it.id }
     if (videos.isEmpty()) throw ApiError("暂无可硬解的 DASH 视频，请检查设备或账号权限")
-    val audio = dash.array("audio").mapNotNull { it.jsonObject.track() }.maxByOrNull { it.bandwidth }
+    val audio = dash.array("audio").mapNotNull { it.jsonObject.track() }.maxWithOrNull(
+        compareBy<Track> { it.codec.startsWith("mp4a") }.thenBy { it.bandwidth })
     return Streams(num("timelength").takeIf { it > 0 } ?: dash.num("duration") * 1000, videos, audio)
 }
 

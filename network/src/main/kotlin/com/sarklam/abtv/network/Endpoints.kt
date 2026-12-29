@@ -25,3 +25,15 @@ internal enum class Endpoint(val url: String, val signed: Boolean = false) {
         fun comments(cid: Long) = "https://comment.bilibili.com/$cid.xml"
     }
 }
+
+// PiliBTRTV playback_api.dart, UGC web request. Regenerate before signing a retry.
+internal fun playbackFields(): Map<String, String> {
+    fun token(size: IntRange) = java.util.Base64.getEncoder()
+        .encodeToString(kotlin.random.Random.nextBytes(size.random())).dropLast(2)
+    return mapOf(
+        "gaia_source" to "pre-load", "isGaiaAvoided" to "true",
+        "dm_img_list" to "[]", "dm_img_str" to token(16..64),
+        "dm_cover_img_str" to token(32..128),
+        "dm_img_inter" to """{"ds":[],"wh":[0,0,0],"of":[0,0,0]}"""
+    )
+}

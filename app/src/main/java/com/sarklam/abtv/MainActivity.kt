@@ -116,7 +116,7 @@ private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Defa
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(R.drawable.mark), null, Modifier.size(32.dp))
-                        Label("abtv", 21, bold = true)
+                        Label("ABTV", 21, bold = true)
                     }
                     Spacer(Modifier.height(10.dp))
                     tabs.forEachIndexed { i, (name, icon) ->

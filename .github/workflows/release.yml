@@ -67,6 +67,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "abtv $VERSION ($(cat build.number))" \
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "ABTV $VERSION ($(cat build.number))" \
             --notes-file "$RUNNER_TEMP/notes.md" releases/abtv-"$VERSION"-{arm64-v8a,armeabi-v7a}.apk \
             releases/SHA256SUMS releases/build.number

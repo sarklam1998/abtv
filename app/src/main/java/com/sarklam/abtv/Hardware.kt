@@ -19,7 +19,7 @@ fun supportsVideo(track: Track): Boolean {
     return runCatching {
         MimeTypes.isVideo(mime) && decoders.getDecoderInfos(mime, false, false).any {
             track.width <= 0 || track.height <= 0 ||
-                it.isVideoSizeAndRateSupportedV21(track.width.toInt(), track.height.toInt(), -1.0)
+                it.isVideoSizeAndRateSupportedV21(track.width.toInt(), track.height.toInt(), track.fps)
         }
     }.getOrDefault(false)
 }

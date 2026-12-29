@@ -64,6 +64,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     var bulletError by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var retry by remember { mutableIntStateOf(0) }
+    var recovery by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var playing by remember { mutableStateOf(false) }
     var ended by remember { mutableStateOf(false) }
@@ -78,6 +79,15 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
         if (!started) return
         val ms = if (ended) duration else player.currentPosition
         if (ms > 0) nav.library.record(Watched(detail.video, part.cid, index, ms, duration))
+    }
+    fun recover(message: String) {
+        if (!recovery && streams != null) {
+            recovery = true
+            loading = true
+        } else {
+            loading = false
+            error = message + "，按确定重试"
+        }
     }
     DisposableEffect(player, lifecycle) {
         val listener = object : Player.Listener {
@@ -95,8 +105,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
             override fun onPlayerError(e: PlaybackException) {
-                loading = false
-                error = "播放失败（${e.errorCode}），按确定重试"
+                recover("播放失败（${e.errorCode}）")
             }
         }
         val observer = LifecycleEventObserver { _, event ->
@@ -125,19 +134,28 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
         attempt { nav.api.play(detail.video.id, part.cid, quality) }
             .onSuccess { streams = it }.onFailure { loading = false; error = it.display() + "，按确定重试" }
     }
-    LaunchedEffect(streams, quality) {
+    LaunchedEffect(loading, streams, quality, recovery) {
+        if (!loading || streams == null) return@LaunchedEffect
+        // A server can trickle data forever without hitting a socket timeout.
+        delay(if (recovery) 20_000L else 12_000L)
+        if (loading && player.playbackState == Player.STATE_BUFFERING) {
+            player.stop()
+            recover("媒体缓冲超时")
+        }
+    }
+    LaunchedEffect(streams, quality, recovery) {
         val data = streams ?: return@LaunchedEffect
         val start = if (started) player.currentPosition else resume
         if (data.lengthMs > 0) duration = data.lengthMs
         val autoPlay = !started || player.playWhenReady || player.playerError != null
         loading = true
         attempt {
-            val source = withContext(Dispatchers.Default) { data.source(nav.api.publicClient, quality) }
+            val source = withContext(Dispatchers.Default) { data.source(nav.api.publicClient, quality, recovery) }
             player.setMediaSource(source, start)
             player.prepare()
             player.setPlaybackSpeed(speed)
             player.playWhenReady = autoPlay && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-        }.onFailure { loading = false; error = "媒体信息异常，按确定重试" }
+        }.onFailure { recover("媒体信息异常") }
     }
     LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
     LaunchedEffect(enabled, retry) {
@@ -179,12 +197,12 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     }
     fun ok() {
         if (error.isNotEmpty()) {
-            streams = null; retry++; mode = Mode.Timeline
+            streams = null; recovery = false; retry++; mode = Mode.Timeline
         } else if (data == null) {
             mode = Mode.Timeline
         } else if (mode == Mode.Choices) {
             when (action) {
-                1 -> data?.videos?.getOrNull(choice)?.let { onQuality(it.id) }
+                1 -> data?.videos?.getOrNull(choice)?.let { recovery = false; onQuality(it.id) }
                 2 -> onSpeed(speeds[choice])
                 4 -> onPart(choice)
             }
@@ -294,7 +312,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
                 }
             }
         }
-        if (loading || error.isNotBlank()) Label(error.ifBlank { "正在缓冲…" }, 17, lines = 2,
+        if (loading || error.isNotBlank()) Label(error.ifBlank { when { streams == null -> "正在获取播放地址…" ; recovery -> "正在尝试备用线路…" ; else -> "正在缓冲…" } }, 17, lines = 2,
             modifier = Modifier.align(Alignment.Center).background(Night.copy(.9f), Corners).padding(20.dp))
     }
 }

@@ -13,8 +13,6 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import okhttp3.OkHttpClient
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import java.io.IOException
 
 // A playurl response describes two indexed ISO BMFF files. Keep the signed query string intact.
 private fun String.xml() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -33,32 +31,18 @@ fun manifest(video: Track, audio: Track?, durationMs: Long) = buildString {
     append("</Period></MPD>")
 }
 
-fun Streams.source(client: OkHttpClient, qn: Int): MediaSource {
+fun Streams.source(client: OkHttpClient, qn: Int, recovery: Boolean): MediaSource {
     val video = pick(qn)
     val tracks = listOfNotNull(video, audio)
-    val urls = tracks.associate { it.urls.first().toHttpUrl() to it.urls }
-    val cdn = client.newBuilder().addInterceptor { chain ->
-        val request = chain.request()
-        val choices = urls[request.url] ?: listOf(request.url.toString())
-        for ((i, url) in choices.withIndex()) {
-            if (chain.call().isCanceled()) throw IOException("cancelled")
-            try {
-                val response = chain.proceed(request.newBuilder().url(url).build())
-                if (response.isSuccessful || i == choices.lastIndex) return@addInterceptor response
-                response.close()
-            } catch (e: IOException) {
-                if (i == choices.lastIndex) throw e
-            }
-        }
-        throw IOException()
-    }.build()
+    val cdn = client.mediaClient(tracks, recovery)
     val factory = OkHttpDataSource.Factory(cdn)
     val range = Regex("\\d+-\\d+")
-    if (lengthMs > 0 && tracks.all { it.init.matches(range) && it.index.matches(range) }) {
+    if (!recovery && lengthMs > 0 && tracks.all { it.init.matches(range) && it.index.matches(range) }) {
         val data = manifest(video, audio, lengthMs).byteInputStream()
         val mpd = DashManifestParser().parse(Uri.parse(video.urls.first()), data)
         return DashMediaSource.Factory(factory).createMediaSource(mpd)
     }
+    // A direct fragmented MP4 source can recover when a CDN serves unusable DASH indexes.
     val files = tracks.map { ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(it.urls.first())) }
     return MergingMediaSource(*files.toTypedArray())
 }

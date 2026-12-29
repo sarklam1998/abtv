@@ -81,15 +81,16 @@ class Api(val session: ApiSession, private val playable: (Track) -> Boolean) {
         val base = endpoint.url
         val signed = endpoint.signed
         for (i in 0..1) {
-            val query = if (signed) Wbi.query(p, signing(i > 0), System.currentTimeMillis() / 1000)
+            val params = if (endpoint == Endpoint.Play) p + playbackFields() else p
+            val query = if (signed) Wbi.query(params, signing(i > 0), System.currentTimeMillis() / 1000)
                 else p.entries.joinToString("&") { it.key + "=" + Wbi.encode(it.value) }
             val r = raw(if (query.isEmpty()) base else "$base?$query")
             val code = r.num("code")
             if (code == 0L) return r["data"] ?: JsonNull
-            if (signed && i == 0 && code in listOf(-403L, -352L)) continue
+            if (signed && i == 0 && code in listOf(-403L, -351L, -352L)) continue
             throw ApiError(when (code) {
                 -101L -> "登录已失效，请重新扫码"
-                -352L, -412L -> "请求受限，请稍后重试或扫码登录"
+                -351L, -352L, -412L -> "请求受限，请稍后重试或扫码登录"
                 else -> r.str("message").ifBlank { "接口暂时不可用" } + "（$code）"
             }, code)
         }

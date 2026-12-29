@@ -73,7 +73,7 @@ val Corners = RoundedCornerShape(10.dp)
     Target(click, modifier.fillMaxWidth(), card = true, onFocus = focus) {
         Column {
             Box(Modifier.fillMaxWidth().aspectRatio(16f/9).background(Color(0xff24364c))) {
-                Label("abtv", 20, Soft.copy(.5f), true, modifier = Modifier.align(Alignment.Center))
+                Label("ABTV", 20, Soft.copy(.5f), true, modifier = Modifier.align(Alignment.Center))
                 AsyncImage(v.image, v.title, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
                 Box(Modifier.fillMaxWidth().fillMaxHeight(.45f).align(Alignment.BottomCenter)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.8f)))))

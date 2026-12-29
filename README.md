@@ -1,6 +1,6 @@
-# abtv 0.0.1
+# ABTV 0.0.1
 
-![abtv](app/src/main/res/drawable-xhdpi/banner.png)
+![ABTV](app/src/main/res/drawable-xhdpi/banner.png)
 
 非官方哔哩哔哩 Android TV 客户端，包名 `com.sarklam.abtv`。横屏、简体中文、深色界面。支持 Android 9（API 28）及以上，电视桌面和普通桌面均有入口。无需触摸屏。
 
@@ -43,7 +43,7 @@ DSN 通过 Gradle 属性 SENTRY_DSN、同名环境变量或工程外 `../abtv-si
 
 ## 工程与构建
 
-使用 JDK 21、Gradle 8.11.1、AGP 8.9.2、Kotlin 2.1.21、compileSdk / targetSdk 35。单 Activity，AndroidX TV Material 1.1.0、TV Foundation 1.0.0 与 Compose Foundation 网格。OkHttp、kotlinx.serialization、Coil、ZXing 分别负责请求、数据、图片和二维码。Media3 1.8.0 使用 DASH 静态清单合并独立音视频，缺少字节索引时使用合并媒体源。播放前按编码和分辨率筛选硬件支持的轨道。同画质优先 AVC，MediaCodec 只选择硬件视频解码器，允许切换至另一硬件解码器，无可用硬解时显示提示。音频由系统解码。网络失败时尝试接口提供的备用 CDN。
+使用 JDK 21、Gradle 8.11.1、AGP 8.9.2、Kotlin 2.1.21、compileSdk / targetSdk 35。单 Activity，AndroidX TV Material 1.1.0、TV Foundation 1.0.0 与 Compose Foundation 网格。OkHttp、kotlinx.serialization、Coil、ZXing 分别负责请求、数据、图片和二维码。Media3 1.8.0 使用 DASH 静态清单合并独立音视频，缺少字节索引时使用合并媒体源。播放前按编码、分辨率和帧率筛选硬件支持的轨道。同画质优先 AVC，MediaCodec 只选择硬件视频解码器，允许切换至另一硬件解码器，无可用硬解时显示提示。音频由系统解码。媒体请求单独设置 UA 与 Referer，禁用磁盘 HTTP 缓存，校验 Range 返回值，音视频分别记住可用 CDN。持续缓冲 12 秒时改用备用线路和独立 MP4 合并播放，再超时 20 秒显示手动重试。
 
 独立 JVM 模块 `:network` 负责协议。Endpoints.kt 集中管理路径和签名开关，Wbi.kt 负责编码与签名，Api.kt 统一请求、访客与登录处理，Models.kt 解析响应。参考 PiliBTRTV 的浏览器 UA、Referer、访客初始化、WBI 缓存、搜索参数和 DASH 播放参数。应用层提供 Android 存储、设备能力和播放器。
 
@@ -64,16 +64,16 @@ Release 构建输出未签名双包到 `app/build/outputs/apk/release/`。签名
 
 ## 验证
 
-单测覆盖 WBI 排序、编码及摘要，时长和数量格式，搜索与详情解析、历史进度、排行、云历史与收藏字段、DASH 选轨及清单字节范围、弹幕时间和颜色。运行 `python3 scripts/check_api.py` 可重复匿名联测，需 Python 3 与 requests。访客会话只在内存中使用，脚本不打印 Cookie、签名参数或媒体地址。
+单测覆盖 WBI 排序、编码及摘要，时长和数量格式，搜索与详情解析、历史进度、排行、云历史与收藏字段、DASH 选轨及清单字节范围、弹幕时间和颜色。运行 `python3 scripts/check_media.py --frame` 可抽检匿名播放地址、音视频初始化区、索引和首段 HTTP 206，并用 FFmpeg 验证视频首帧。去掉 `--frame` 可跳过解码。运行 `python3 scripts/check_api.py` 可重复匿名联测，需 Python 3 与 requests。访客会话只在内存中使用，脚本不打印 Cookie、签名参数或媒体地址。
 
 本次匿名样本为热门 20 条、搜索“安卓”20 条、详情 BV1cv1ZzeER8 共 1 P、DASH 视频 6 条和音频 3 条、相关推荐 40 条、榜单样本 50 条、入站必刷 98 条、XML 弹幕 1,200 条。匿名 nav 返回 -101 且包含签名所需公开图片地址，属正常行为。实际条数随时间变化。
 
 ## 选择与限制
 
-- 最低版本为 Android 9（minSdk 28）。使用 Compose 标准 Lazy 网格和自绘焦点样式。图标采用原创小写 a、播放三角与橙色光点，由 Pillow 绘制，源图和可重生成脚本位于 `art/`。重绘需 Pillow 和 DejaVu Sans Bold。
+- 最低版本为 Android 9（minSdk 28）。使用 Compose 标准 Lazy 网格和自绘焦点样式。图标采用原创粉色电视与播放三角，由 Pillow 绘制，源图和可重生成脚本位于 `art/`。重绘需 Pillow 和 DejaVu Sans Bold。
 - 分区榜接口连续返回 -352，因此采用热门样本排序、入站必刷和独立全站榜入口。全站榜曾返回 100 条，也可能受限。非官方公开接口可能变更或触发风控。清晰度、地区、会员和付费限制以平台实际返回为准。仅支持返回可用 DASH 的普通视频。
 - 弹幕来自 XML 接口，按播放时间显示七行滚动弹幕，密集时会丢弃过量消息。未实现高级特效、完整分段弹幕或弹幕发送。不同设备解码能力和 CDN 连通性可能影响播放。
-- 本版仅做静态验收，记录见 `releases/verification.txt`。安装、启动、遥控器焦点和播放效果留待监督方在云手机上验证。
+- 本版完成静态验收及媒体分段抽检，记录见 `releases/verification.txt`。安装、启动、遥控器焦点和播放效果留待监督方在云手机上验证。
 
 ## 参考与许可
 

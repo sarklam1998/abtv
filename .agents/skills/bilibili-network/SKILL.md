@@ -5,7 +5,7 @@ description: 维护 abtv 独立网络模块，按 PiliBTRTV 核对 B 站接口�
 
 # abtv 网络维护
 
-只参照 PiliBTRTV 的接口行为。本机只读参考目录为 `/home/hatch/workspace/abtv-refs/PiliBTRTV`，起始快照 `b84e969`。未见许可文件，独立实现，勿搬运源码。bv 用于界面与播放器。
+只参照 [PiliBTRTV](https://github.com/gordonpow/PiliBTRTV) 的接口行为。本机只读参考目录为 `/home/hatch/workspace/abtv-refs/PiliBTRTV`，起始快照 `b84e969`。未见许可文件，独立实现，勿搬运源码。bv 用于界面与播放器。
 
 ## 查找修改点
 
@@ -27,6 +27,13 @@ description: 维护 abtv 独立网络模块，按 PiliBTRTV 核对 B 站接口�
 | 个人内容 | `web-interface/history/cursor`、`v3/fav/folder/created/list-all`、`v3/fav/resource/list` |
 
 WBI 从 `web-interface/nav` 取 wbi_img，访客 code=-101 也可能有数据。取文件名去扩展，拼接后按 Wbi 的位置表混排取 32 字符。加入秒级 wts，按键排序，过滤值中的 `!'()*`，以 UTF-8 编码，空格用 %20。查询串与混排结果拼接后计算 MD5 小写摘要作 w_rid。缓存两小时，签名失败只刷新重试一次，持续受限时展示错误并交给用户选择重试。
+
+## 播放与 CDN
+
+- 对照 UGC playurl。默认 qn=80，不额外传 platform。保留 voice_balance=0、web_location=1315873、游客 try_look=1。签名前在 Endpoints.kt 的 playbackFields 生成 gaia_source、isGaiaAvoided 与 dm_img 系列参数。-351、-352 或 -403 时刷新 WBI 并重新生成字段，最多一次。
+- 对照 btr_cdn.dart 和 btr_config.dart 更新 Media.kt。沿用 API 的主备完整 URL，只为普通 bilivideo.com 的 upgcxcode 增补镜像。不得改签名查询串或移植 Akamai、mcdn、资源中继签名。保持媒体无 Cookie、HTTP/1.1、UA、Referer 和 identity 编码，连接与读超时分别为 4 秒和 5 秒。
+- 每条轨道独立选择节点，Range 要求 206 与对应 Content-Range。确认空响应、断流、错误字节范围能换节点。Dash.kt 处理 SegmentBase 和备用合并源，播放器负责限时恢复。此处没有引入上游的本机多线程代理。
+- 排查播放时执行 `python3 scripts/check_media.py --frame`。核验音视频头和首段的 206、ftyp、sidx、moof、mdat 以及 FFmpeg 首帧。只记录状态、范围与编码，区分媒体可读与设备实际出画。
 
 ## 同步与回归
 

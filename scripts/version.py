@@ -34,7 +34,7 @@ if __name__ == '__main__':
         if args.command == 'bump':
             doc = root / 'README.md'
             doc.write_text(doc.read_text()
-                           .replace(f'abtv {current}', f'abtv {new}')
+                           .replace(f'ABTV {current}', f'ABTV {new}')
                            .replace(f'abtv-{current}-', f'abtv-{new}-')
                            .replace(f'v{current}', f'v{new}'))
             path.write_text(new + '\n')

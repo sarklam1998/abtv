@@ -71,7 +71,7 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
                 else -> confirm = true
             }
         },
-        Setting("abtv   v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", "关于与开源说明") { about = true }
+        Setting("ABTV   v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", "关于与开源说明") { about = true }
     )
     Row(Modifier.padding(top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Label("设置", 25, bold = true)
@@ -101,7 +101,7 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
             runCatching { focus.requestFocus() }
         }
     }
-    if (about) InfoDialog("abtv   v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", """
+    if (about) InfoDialog("ABTV   v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", """
         非官方哔哩哔哩电视客户端，与平台无隶属关系。视频与弹幕归相应权利人所有。
 
         开源组件
@@ -155,7 +155,7 @@ private fun qrBitmap(url: String): ImageBitmap {
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(44.dp, Alignment.CenterHorizontally)) {
         Box(Modifier.size(260.dp).background(Panel, Corners), contentAlignment = Alignment.Center) {
-            image?.let { Image(it, "登录二维码", Modifier.fillMaxSize()) } ?: Label("abtv", 32, Mint, true)
+            image?.let { Image(it, "登录二维码", Modifier.fillMaxSize()) } ?: Label("ABTV", 32, Mint, true)
         }
         Column(Modifier.width(335.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Label("扫码登录", 28, bold = true)

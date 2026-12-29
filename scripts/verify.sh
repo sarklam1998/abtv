@@ -14,7 +14,7 @@ for abi in arm64-v8a armeabi-v7a; do
     grep -Fq "package: name='com.sarklam.abtv' versionCode='$number' versionName='$version'" <<<"$badging"
     grep -Fxq "native-code: '$abi'" <<<"$badging"
     grep -Fxq "minSdkVersion:'28'" <<<"$badging"
-    grep -Eq "^application: label='abtv' icon='[^']+' banner='[^']+'" <<<"$badging"
+    grep -Eq "^application: label='ABTV' icon='[^']+' banner='[^']+'" <<<"$badging"
     for category in LEANBACK_LAUNCHER LAUNCHER; do
         grep -Fq "android.intent.category.$category" <<<"$tree"
     done

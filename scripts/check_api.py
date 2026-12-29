@@ -1,4 +1,6 @@
 """Anonymous read-only smoke test. Requires requests. Never prints session data or stream URLs."""
+import base64
+import secrets
 import hashlib
 import time
 from urllib.parse import urlencode, quote
@@ -13,10 +15,16 @@ order = [46,47,18,2,53,8,23,32,15,50,10,31,58,3,45,35,27,43,5,49,33,9,42,19,29,2
 
 
 def api(path, signed=False, **params):
+    if path == 'player/wbi/playurl':
+        def token(lo, hi):
+            return base64.b64encode(secrets.token_bytes(lo + secrets.randbelow(hi-lo+1))).decode()[:-2]
+        params.update(gaia_source='pre-load', isGaiaAvoided='true', dm_img_list='[]',
+                      dm_img_str=token(16,64), dm_cover_img_str=token(32,128),
+                      dm_img_inter='{"ds":[],"wh":[0,0,0],"of":[0,0,0]}')
     if signed:
         params['wts'] = int(time.time())
         query = urlencode(sorted(params.items()), quote_via=quote)
-        params['w_rid'] = hashlib.md5((query + mix).encode()).hexdigest()
+        params = query + '&w_rid=' + hashlib.md5((query + mix).encode()).hexdigest()
     for attempt in range(3):
         try:
             r = http.get('https://api.bilibili.com/x/' + path, params=params, timeout=15)

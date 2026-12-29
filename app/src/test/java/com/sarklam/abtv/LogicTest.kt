@@ -52,4 +52,14 @@ class LogicTest {
         assertEquals("A&B", bullets.last().text)
         assertEquals(255, bullets.last().color)
     }
+    @Test fun dashXmlPreservesSignedQueriesAndByteRanges() {
+        val video = Track(64, listOf("https://v.test/file?x=1&y=2"), "avc1", 23000, "0-15", "16-90", 1280, 720)
+        val audio = video.copy(id = 30280, codec = "mp4a", urls = listOf("https://a.test"))
+        val xml = manifest(video, audio, 3250)
+        val doc = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml.byteInputStream())
+        assertEquals("PT3.25S", doc.documentElement.getAttribute("mediaPresentationDuration"))
+        assertEquals(2, doc.getElementsByTagName("AdaptationSet").length)
+        assertEquals(video.urls.first(), doc.getElementsByTagName("BaseURL").item(0).textContent)
+        assertEquals("16-90", doc.getElementsByTagName("SegmentBase").item(0).attributes.getNamedItem("indexRange").nodeValue)
+    }
 }

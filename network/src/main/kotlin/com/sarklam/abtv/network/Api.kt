@@ -19,8 +19,8 @@ interface ApiSession : CookieJar {
 
 fun Throwable.display() = when (this) {
     is ApiError -> message.orEmpty()
-    is IOException -> "网络连接失败，请检查网络后重试"
-    else -> "暂时无法读取数据，请稍后重试"
+    is IOException -> "网络连接失败"
+    else -> "暂时无法读取数据"
 }
 suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
     Result.success(block())
@@ -89,8 +89,8 @@ class Api(val session: ApiSession, private val playable: (Track) -> Boolean) {
             if (code == 0L) return r["data"] ?: JsonNull
             if (signed && i == 0 && code in listOf(-403L, -351L, -352L)) continue
             throw ApiError(when (code) {
-                -101L -> "登录已失效，请重新扫码"
-                -351L, -352L, -412L -> "请求受限，请稍后重试或扫码登录"
+                -101L -> "登录已失效"
+                -351L, -352L, -412L -> "请求受限"
                 else -> r.str("message").ifBlank { "接口暂时不可用" } + "（$code）"
             }, code)
         }
@@ -117,11 +117,17 @@ class Api(val session: ApiSession, private val playable: (Track) -> Boolean) {
     suspend fun detail(id: String) = get(Endpoint.View, "bvid" to id, "_" to System.currentTimeMillis()).jsonObject.detail()
     suspend fun related(id: String) = get(Endpoint.Related, "bvid" to id).jsonArray.videos()
 
-    suspend fun play(id: String, cid: Long, qn: Int) = withContext(Dispatchers.IO) {
-        get(Endpoint.Play, "bvid" to id, "cid" to cid, "qn" to qn, "fnval" to 4048,
+    suspend fun play(id: String, cid: Long, qn: Int, codec: String, audioLow: Boolean,
+                     timed: (Long, Long) -> Unit) = withContext(Dispatchers.IO) {
+        val start = System.nanoTime()
+        val response = get(Endpoint.Play, "bvid" to id, "cid" to cid, "qn" to qn, "fnval" to 4048,
             "fnver" to 0, "fourk" to 1, "voice_balance" to 0, "web_location" to 1315873,
             *if (session.has("SESSDATA")) emptyArray() else arrayOf("try_look" to 1)
-        ).jsonObject.streams(playable)
+        ).jsonObject
+        val received = System.nanoTime()
+        val tracks = response.streams(codec, audioLow, playable)
+        timed((received - start) / 1_000_000, (System.nanoTime() - received) / 1_000_000)
+        tracks
     }
     suspend fun bullets(cid: Long) = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(Endpoint.comments(cid)).build()

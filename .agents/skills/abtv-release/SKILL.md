@@ -9,7 +9,7 @@ description: 为 abtv 准备版本、构建编号、更新日志、双 ABI Andro
 
 - 首版 `0.0.1` 对应标签 `v0.0.1`。`VERSION` 中每段一位，十进制逢 9 进 1。`0.0.9 → 0.1.0`，`0.9.9 → 1.0.0`。到 `9.9.9` 停止自动进位，需重新确定规则。
 - `python3 scripts/version.py next` 预览，发下一版时只执行一次 `python3 scripts/version.py bump`。核查 VERSION、README 和 CHANGELOG，重打同版本不 bump。
-- `build.number` 是已分配的 versionCode。APK 构建每次调用递增一次，两种 ABI 共享编号。配置阶段预留，失败可跳号，禁止回退。测试和依赖准备不占号。保留最终计数并随版本提交。跨机器构建前用已发布 build.number 设 `ABTV_PREVIOUS_BUILD` 下限，CI 会读取上一份 Release 的编号。
+- `build.number` 是已分配的 versionCode。APK 构建每次调用递增一次，两种 ABI 共享编号。配置阶段预留，失败可跳号，禁止回退。测试和依赖准备不占号。保留最终计数并随版本提交。跨机器构建前用已发布 build.number 设 `ABTV_PREVIOUS_BUILD` 下限。
 
 ## 更新日志
 
@@ -33,10 +33,10 @@ description: 为 abtv 准备版本、构建编号、更新日志、双 ABI Andro
 ## 构建与发布
 
 1. `./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease`。本机低内存时可用 `scripts/build-cached.sh`。最低 Android 9（API 28）。本地只做静态验收，设备测试由监督方安排。Release 只保留 arm64-v8a 和 armeabi-v7a。
-2. 本机执行 `scripts/sign.sh /home/hatch/workspace/abtv-signing`，复用现有证书。保持签名材料在仓库外，说明文件和密钥库权限 600。不要在命令行参数、日志、缓存归档或提交中泄露密码。CI 使用 KEYSTORE_BASE64（PKCS12 单行编码）、KEYSTORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD。缺少密钥或指纹不符时停止，禁止自动换证。
+2. 本机执行 `scripts/sign.sh /home/hatch/workspace/abtv-signing`，复用现有证书。保持签名材料在仓库外，说明文件和密钥库权限 600。不要在命令行参数、日志、缓存归档或提交中泄露密码。未来自动化预留 KEYSTORE_BASE64（PKCS12 单行编码）、KEYSTORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD。缺少密钥或指纹不符时停止，禁止自动换证。
 3. Sentry 组织 sarklam，项目 abtv。SENTRY_DSN 通过 GitHub Secret 或本机工程外文件注入。空值关闭上报，正式发版检查注入状态，勿打印值。禁传 Cookie、账号、请求 URL、截图、二维码和异常消息。
 4. 运行 `scripts/verify.sh`，比对 aapt2 的版本、包名、双入口和单一 ABI，核对 zipalign、apksigner、两包证书和 SHA256SUMS。对比上版包名、签名证书和 versionCode，确认满足覆盖升级条件。
-5. 确定发布提交后用 `python3 scripts/version.py check-tag "v$(cat VERSION)"` 核对。授权发布时创建同名 Git 标签，仅推送该标签。当前工作区由监督方负责恢复与推送，遵守移交安排。GitHub Actions 只在 v* 标签推送或选择标签手动触发。失败先查对应日志，不覆盖已有 Release，不移动已发布标签。
+5. 确定发布提交后用 `python3 scripts/version.py check-tag "v$(cat VERSION)"` 核对。授权发布时创建同名 Git 标签，仅推送该标签。当前工作区由监督方负责恢复与推送，遵守移交安排。当前测试期手动构建，不添加工作流或启用 GitHub Actions。不覆盖已有 Release，不移动已发布标签。
 
 ## 发版后
 

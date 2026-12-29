@@ -31,10 +31,10 @@ fun manifest(video: Track, audio: Track?, durationMs: Long) = buildString {
     append("</Period></MPD>")
 }
 
-fun Streams.source(client: OkHttpClient, qn: Int, recovery: Boolean): MediaSource {
+fun Streams.source(client: OkHttpClient, qn: Int, recovery: Boolean, options: Options, node: (Boolean, String) -> Unit): MediaSource {
     val video = pick(qn)
     val tracks = listOfNotNull(video, audio)
-    val cdn = client.mediaClient(tracks, recovery)
+    val cdn = client.mediaClient(tracks, recovery, options.ipv4, options.official, node)
     val factory = OkHttpDataSource.Factory(cdn)
     val range = Regex("\\d+-\\d+")
     if (!recovery && lengthMs > 0 && tracks.all { it.init.matches(range) && it.index.matches(range) }) {

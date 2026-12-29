@@ -73,7 +73,7 @@ private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数",
                 cursorBrush = SolidColor(Mint), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { submit(nav.input) }),
                 decorationBox = { field -> Box {
-                    if (nav.input.isBlank()) Label("输入视频关键词", 15, Soft)
+                    if (nav.input.isBlank()) Label("视频关键词", 15, Soft)
                     field()
                 } })
             Pill("搜索", Modifier.focusRequester(header), true) { submit(nav.input) }
@@ -84,7 +84,7 @@ private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数",
                 if (account != null) {
                     AsyncImage(account.avatar, null, Modifier.size(32.dp))
                     Label(account.name, 15, Mint, modifier = Modifier.widthIn(max = 180.dp))
-                    Pill("账号管理") { nav.tab = 4 }
+                    Pill("账号管理") { nav.category = 5; nav.settingIndex = 0; nav.tab = 4 }
                 } else {
                     Label(nav.accountError.ifEmpty { "访客模式" }, 14, Soft)
                     Pill("扫码登录") { nav.login = true }
@@ -133,7 +133,6 @@ private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数",
         }
     }
     if (searching) {
-        Status("输入关键词或选择搜索记录")
         return
     }
     val watched = if (local) library.history else emptyList()

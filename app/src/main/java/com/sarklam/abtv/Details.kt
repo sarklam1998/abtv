@@ -10,9 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.*
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.semantics.*
 
 @Composable fun Details(nav: Navigator, entry: Entry) {
     var refresh by remember { mutableIntStateOf(0) }
@@ -24,6 +26,7 @@ import coil.compose.AsyncImage
         error = ""; relatedError = ""
         if (entry.detail == null) attempt { nav.api.detail(entry.id) }
             .onSuccess { entry.detail = it }.onFailure { error = it.display() }
+        if (!nav.library.options.showDetails && entry.detail != null) return@LaunchedEffect
         if (refresh > 0 && entry.detail != null) entry.grid.scrollToItem(0)
         if (entry.detail != null && entry.related == null) attempt { nav.api.related(entry.id) }
             .onSuccess { entry.related = it }.onFailure { relatedError = it.display() }
@@ -35,10 +38,18 @@ import coil.compose.AsyncImage
         return
     }
     val video = detail.video
-    val history = nav.library.history.firstOrNull {
+    val prefs = nav.library.options
+    val history = nav.library.history.takeIf { prefs.resume }?.firstOrNull {
         it.video.id == video.id && (entry.cid == null || entry.cid == it.cid)
     }
     val part = detail.parts.indexOfFirst { it.cid == (entry.cid ?: history?.cid) }.coerceAtLeast(0)
+    if (!prefs.showDetails) {
+        LaunchedEffect(part) { nav.playing = part }
+        return
+    }
+    LaunchedEffect(detail, part) {
+        if (prefs.preload) nav.playback.preload(video.id, detail.parts[part].cid, prefs)
+    }
     val target = remember { entry.focus }
     val focus = remember { FocusRequester() }
     val intro = remember { FocusRequester() }
@@ -57,20 +68,22 @@ import coil.compose.AsyncImage
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(video.image, video.title, Modifier.fillMaxWidth(.43f).aspectRatio(16f/9)
-                    .clip(Corners).background(Panel), contentScale = ContentScale.Crop)
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Cover(video.image, video.title, Modifier.fillMaxWidth(.43f).aspectRatio(16f/9)
+                    .clip(Corners).background(Panel).pointerInput(part) {
+                        detectTapGestures { nav.playing = part }
+                    })
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Label(video.title, 23, bold = true, lines = 2)
                     Label("UP  ·  ${video.creator}", 16, Mint, true)
                     Label("${count(video.views)} 播放    ${count(detail.likes)} 赞    ${count(detail.coins)} 投币    ${count(detail.comments)} 弹幕", 14, Soft)
                     Label(detail.desc.ifBlank { "暂无简介" }, 14, Soft, lines = 2)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val resume = history?.resume ?: 0
-                        Pill(if (resume > 0) "▷  续播 P${part+1}  ${clock(resume/1000)}" else "▷  立即播放",
+                        DetailButton(if (resume > 0) "▷  续播 P${part+1}  ${clock(resume/1000)}" else "▷  立即播放",
                             Modifier.focusRequester(intro).initial("play"), true, { entry.focus = "play" }) {
                             nav.playing = part
                         }
-                        Pill("完整简介", Modifier.initial("summary"), onFocus = { entry.focus = "summary" }) {
+                        DetailButton("完整简介", Modifier.initial("summary"), onFocus = { entry.focus = "summary" }) {
                             expanded = true
                         }
                     }
@@ -105,4 +118,26 @@ import coil.compose.AsyncImage
         }
     }
     if (expanded) InfoDialog(video.title, detail.desc.ifBlank { "暂无简介" }) { expanded = false }
+}
+
+// Separate touch, accessibility and DPAD activation. A tap never depends on focus acquisition.
+@Composable private fun DetailButton(title: String, modifier: Modifier, primary: Boolean = false,
+    onFocus: () -> Unit, activate: () -> Unit) {
+    val click by rememberUpdatedState(activate)
+    var focused by remember { mutableStateOf(false) }
+    Box(modifier.heightIn(min = 48.dp).widthIn(min = 106.dp)
+        .onFocusChanged { focused = it.isFocused; if (it.isFocused) onFocus() }
+        .semantics { role = Role.Button; onClick { click(); true } }
+        .pointerInput(Unit) { detectTapGestures { click() } }
+        .onPreviewKeyEvent {
+            if (it.key !in listOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter)) false
+            else {
+                if (it.type == KeyEventType.KeyUp) click()
+                true
+            }
+        }.focusable().background(if (focused) Mint else Panel, Corners)
+        .border(2.dp, if (focused) White else if (primary) Mint else Soft, Corners)
+        .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Label(title, 15, if (focused) Night else White, true)
+    }
 }

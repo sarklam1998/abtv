@@ -24,13 +24,17 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.*
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import android.os.SystemClock
 import kotlinx.coroutines.*
 
 @Composable fun PlayerScreen(nav: Navigator, detail: Detail, initial: Int) {
     val prefs = nav.library.options
     var part by remember { mutableIntStateOf(initial) }
     var speed by remember { mutableFloatStateOf(prefs.speed) }
-    var quality by remember { mutableIntStateOf(prefs.quality) }
+    var quality by remember { mutableIntStateOf(prefs.startQuality()) }
     var enabled by remember { mutableStateOf(prefs.bullets) }
     key(part) {
         Watch(nav, detail, part, speed, quality, enabled, { speed = it }, { quality = it },
@@ -50,13 +54,29 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     val next = index < detail.parts.lastIndex
     val settings = nav.library.options
     val focus = remember { FocusRequester() }
+    var decoder by remember { mutableStateOf("—") }
+    var videoNode by remember { mutableStateOf("—") }
+    var audioNode by remember { mutableStateOf("—") }
+    var timing by remember { mutableStateOf("等待地址") }
+    var buffered by remember { mutableLongStateOf(0L) }
+    var firstFrame by remember { mutableLongStateOf(0L) }
+    var opened by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     val player = remember {
-        ExoPlayer.Builder(context, hardwareRenderers(context)).build().apply {
+        val control = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(10_000, settings.buffer * 1000,
+                if (settings.quickStart) 400 else 900, 1800).build()
+        ExoPlayer.Builder(context, hardwareRenderers(context)).setLoadControl(control).build().apply {
+            addAnalyticsListener(object : AnalyticsListener {
+                override fun onVideoDecoderInitialized(eventTime: AnalyticsListener.EventTime,
+                    decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+                    decoder = decoderName
+                }
+            })
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             setHandleAudioBecomingNoisy(true)
         }
     }
-    val resume = remember { nav.library.history.firstOrNull { it.cid == part.cid }?.resume ?: 0L }
+    val resume = remember { nav.library.history.takeIf { settings.resume }?.firstOrNull { it.cid == part.cid }?.resume ?: 0L }
     var pos by remember { mutableLongStateOf(resume) }
     var duration by remember { mutableLongStateOf(part.seconds * 1000) }
     var streams by remember { mutableStateOf<Streams?>(null) }
@@ -86,11 +106,14 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
             loading = true
         } else {
             loading = false
-            error = message + "，按确定重试"
+            error = message
         }
     }
     DisposableEffect(player, lifecycle) {
         val listener = object : Player.Listener {
+            override fun onRenderedFirstFrame() {
+                if (firstFrame == 0L) firstFrame = SystemClock.elapsedRealtime() - opened
+            }
             override fun onPlaybackStateChanged(state: Int) {
                 loading = state == Player.STATE_BUFFERING
                 ended = state == Player.STATE_ENDED
@@ -100,7 +123,12 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
                 }
                 if (ended) {
                     save()
-                    if (next && settings.autoNext) onPart(index + 1) else mode = Mode.Actions
+                    when {
+                        settings.loop -> { player.seekTo(0); player.play() }
+                        next && settings.autoNext -> onPart(index + 1)
+                        !next && settings.exitEnd -> nav.closePlayer()
+                        else -> mode = Mode.Actions
+                    }
                 }
             }
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
@@ -125,14 +153,21 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
         var ticks = 0
         while (true) {
             delay(250)
+            if (settings.debug) buffered = player.totalBufferedDuration
             if (started && pending < 0) pos = player.currentPosition
             if (++ticks % 40 == 0 && playing) save()
         }
     }
     LaunchedEffect(retry) {
         loading = true; error = ""
-        attempt { nav.api.play(detail.video.id, part.cid, quality) }
-            .onSuccess { streams = it }.onFailure { loading = false; error = it.display() + "，按确定重试" }
+        opened = SystemClock.elapsedRealtime()
+        firstFrame = 0L
+        timing = "等待地址"
+        attempt { nav.playback.load(detail.video.id, part.cid, quality, settings) }
+            .onSuccess {
+                timing = (if (it.preloaded) "预取" else "地址") + " ${it.requestMs} ms   解析选轨 ${it.parseMs} ms"
+                streams = it.streams
+            }.onFailure { loading = false; error = it.display() }
     }
     LaunchedEffect(loading, streams, quality, recovery) {
         if (!loading || streams == null) return@LaunchedEffect
@@ -150,7 +185,14 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
         val autoPlay = !started || player.playWhenReady || player.playerError != null
         loading = true
         attempt {
-            val source = withContext(Dispatchers.Default) { data.source(nav.api.publicClient, quality, recovery) }
+            videoNode = "—"; audioNode = "—"
+            val source = withContext(Dispatchers.Default) {
+                data.source(nav.api.publicClient, quality, recovery, settings) { video, host ->
+                    if (settings.debug) {
+                        if (video) videoNode = host else audioNode = host
+                    }
+                }
+            }
             player.setMediaSource(source, start)
             player.prepare()
             player.setPlaybackSpeed(speed)
@@ -165,7 +207,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
         }
     }
     LaunchedEffect(interaction, mode, playing) {
-        if (playing && mode == Mode.Timeline) { delay(4200); mode = Mode.Hidden }
+        if (playing && mode == Mode.Timeline) { delay(settings.hideSeconds * 1000L); mode = Mode.Hidden }
     }
     LaunchedEffect(pending) {
         if (pending >= 0) {
@@ -191,7 +233,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
         mode = Mode.Timeline
     }
     fun seek(dir: Int) {
-        if (duration > 0 && started) pending = ((if (pending >= 0) pending else pos) + dir * 10000)
+        if (duration > 0 && started) pending = ((if (pending >= 0) pending else pos) + settings.seekMs(dir))
             .coerceIn(0, duration)
         mode = Mode.Timeline
     }
@@ -226,7 +268,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     BackHandler {
         mode = when {
             error.isNotEmpty() || mode == Mode.Hidden || mode == Mode.Timeline -> {
-                nav.playing = null; Mode.Hidden
+                nav.closePlayer(); Mode.Hidden
             }
             mode == Mode.Choices -> Mode.Actions
             else -> Mode.Timeline
@@ -267,13 +309,18 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
         AndroidView(factory = { ctx ->
             PlayerView(ctx).apply {
                 useController = false
+                resizeMode = when (settings.fit) {
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
                 isFocusable = false
                 descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 this.player = player
             }
         }, modifier = Modifier.fillMaxSize(), update = { it.keepScreenOn = playing || loading },
             onRelease = { it.player = null })
-        if (enabled) bullets?.let { Danmaku(player, it, settings.opacity) }
+        if (enabled) bullets?.let { Danmaku(player, it, settings) }
         if (mode != Mode.Hidden || !playing) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
                 0f to Color.Black.copy(.88f), .25f to Color.Transparent,
@@ -285,7 +332,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Label("${clock(shown/1000)}   /   ${clock(duration/1000)}", 16, Mint, true)
                     Label(if (enabled && bulletError) "弹幕加载失败" else if (enabled && bullets?.isEmpty() == true)
-                        "暂无弹幕" else "← → 快进快退    确定 播放 / 暂停    ↑ ↓ 控制栏", 14)
+                        "暂无弹幕" else "", 14)
                 }
                 Box(Modifier.fillMaxWidth().height(5.dp).clip(Corners).background(White.copy(.35f))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth((shown.toFloat() / duration.coerceAtLeast(1))
@@ -312,12 +359,57 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
                 }
             }
         }
-        if (loading || error.isNotBlank()) Label(error.ifBlank { when { streams == null -> "正在获取播放地址…" ; recovery -> "正在尝试备用线路…" ; else -> "正在缓冲…" } }, 17, lines = 2,
-            modifier = Modifier.align(Alignment.Center).background(Night.copy(.9f), Corners).padding(20.dp))
+        if (settings.bottomBar && mode == Mode.Hidden && duration > 0) {
+            Box(Modifier.align(Alignment.BottomStart).height(3.dp)
+                .fillMaxWidth((pos.toFloat() / duration).coerceIn(0f, 1f)).background(Mint))
+        }
+        if (settings.debug && mode != Mode.Choices) {
+            val track = data?.pick(quality)
+            val status = when {
+                error.isNotEmpty() -> "失败"
+                streams == null -> "获取地址"
+                loading -> "缓冲"
+                ended -> "结束"
+                playing -> "播放"
+                else -> "暂停"
+            }
+            val bottom = when {
+                mode == Mode.Actions -> 130
+                mode == Mode.Hidden && playing -> 14
+                else -> 78
+            }
+            Column(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = bottom.dp)
+                .widthIn(max = 360.dp).background(Color.Black.copy(.72f), Corners).padding(10.dp, 6.dp)) {
+                Label("$timing   首帧 ${if (firstFrame > 0) firstFrame else "—"} ms", 11, Mint)
+                Label("V  $videoNode", 11)
+                if (data?.audio != null) Label("A  $audioNode", 11)
+                if (track != null) Label("${qualityName(track.id)}  ${track.width}×${track.height}  ${track.bandwidth / 1000} kbps", 11)
+                Label("$status  ${buffered / 100 / 10.0} s   ${if (recovery) "备用" else "主线路"}", 11)
+                Label("解码  $decoder", 11)
+            }
+        }
+        if (error.isNotBlank()) {
+            Column(Modifier.align(Alignment.Center).background(Night.copy(.9f), Corners).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Label(error, 17, lines = 2)
+                Pill("重试") { ok() }
+            }
+        } else if (loading) {
+            val state = when {
+                streams == null -> "正在获取播放地址…"
+                recovery -> "正在尝试备用线路…"
+                else -> "正在缓冲…"
+            }
+            Label(state, 17, modifier = Modifier.align(Alignment.Center).background(Night.copy(.9f), Corners).padding(20.dp))
+        }
     }
 }
 
-@Composable private fun Danmaku(player: Player, bullets: List<Bullet>, opacity: Int) {
+@Composable private fun Danmaku(player: Player, all: List<Bullet>, options: Options) {
+    val bullets = remember(all, options) {
+        if (options.hideRepeats) all.distinctBy { it.text } else all
+    }
+    val travel = options.bulletSeconds * 1000L
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG).apply {
         isFakeBoldText = true
         setShadowLayer(4f, 1f, 2f, android.graphics.Color.BLACK)
@@ -328,14 +420,15 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     }
     Canvas(Modifier.fillMaxSize()) {
         val now = position.longValue
-        val from = bullets.binarySearchBy(now - 8000) { it.ms }.let { if (it < 0) -it-1 else it }
-        paint.textSize = 19.sp.toPx()
+        val from = bullets.binarySearchBy(now - travel) { it.ms }.let { if (it < 0) -it-1 else it }
+        paint.textSize = options.bulletSize.sp.toPx()
         for (i in from until bullets.size) {
             val b = bullets[i]
             if (b.ms > now) break
-            paint.color = b.color or (0xff shl 24)
-            paint.alpha = opacity * 255 / 100
-            val x = size.width - (size.width + paint.measureText(b.text)) * ((now - b.ms) / 8000f)
+            if (b.row >= options.bulletRows) continue
+            paint.color = if (options.mono) android.graphics.Color.WHITE else b.color or (0xff shl 24)
+            paint.alpha = options.opacity * 255 / 100
+            val x = size.width - (size.width + paint.measureText(b.text)) * ((now - b.ms) / travel.toFloat())
             drawContext.canvas.nativeCanvas.drawText(b.text, x, (b.row + 1) * paint.textSize * 1.5f, paint)
         }
     }

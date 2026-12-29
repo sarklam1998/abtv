@@ -34,9 +34,14 @@ private class Route(val urls: List<HttpUrl>, backup: Boolean) {
 }
 
 // Media3 retries a failed body read with a new Range request. Remember which node failed.
-fun OkHttpClient.mediaClient(tracks: List<Track>, backup: Boolean): OkHttpClient {
-    val routes = tracks.associate { it.urls.first().toHttpUrl() to Route(it.nodes(), backup) }
-    return newBuilder().cookieJar(CookieJar.NO_COOKIES).cache(null)
+fun OkHttpClient.mediaClient(tracks: List<Track>, backup: Boolean, ipv4: Boolean = false,
+    official: Boolean = true, selected: (Boolean, String) -> Unit = { _, _ -> }): OkHttpClient {
+    val routes = tracks.associate { it.urls.first().toHttpUrl() to Route(if (official) it.nodes() else it.urls.map { url -> url.toHttpUrl() }, backup) }
+    val builder = newBuilder()
+    if (ipv4) builder.dns(object : Dns {
+        override fun lookup(hostname: String) = Dns.SYSTEM.lookup(hostname).filterIsInstance<java.net.Inet4Address>()
+    })
+    return builder.cookieJar(CookieJar.NO_COOKIES).cache(null)
         .connectTimeout(4, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS)
         .protocols(listOf(Protocol.HTTP_1_1)).retryOnConnectionFailure(false)
         .addInterceptor { chain ->
@@ -68,6 +73,7 @@ fun OkHttpClient.mediaClient(tracks: List<Track>, backup: Boolean): OkHttpClient
                             override fun contentLength() = body.contentLength()
                         }
                         route.preferred.set(i)
+                        selected(request.url == tracks.first().urls.first().toHttpUrl(), response.request.url.host)
                         return@addInterceptor response.newBuilder().body(guarded).build()
                     } catch (e: IOException) {
                         response.close()

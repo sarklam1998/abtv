@@ -97,14 +97,20 @@ private fun JsonObject.track(): Track? {
         seg.str("indexRange").ifEmpty { seg.str("index_range") }, num("width"), num("height"), fps.takeIf { it.isFinite() && it > 0 } ?: -1.0)
 }
 
-fun JsonObject.streams(supported: (Track) -> Boolean): Streams {
+fun JsonObject.streams(codec: String = "avc", audioLow: Boolean = false, supported: (Track) -> Boolean): Streams {
     val dash = obj("dash")
     val videos = dash.array("video").mapNotNull { it.jsonObject.track() }
-        .filter(supported).sortedBy { !it.codec.startsWith("avc") }
+        .filter(supported).sortedBy {
+            when {
+                it.codec.startsWith(codec) || (codec == "hev" && it.codec.startsWith("hvc")) -> 0
+                it.codec.startsWith("avc") -> 1
+                else -> 2
+            }
+        }
         .distinctBy { it.id }.sortedByDescending { it.id }
-    if (videos.isEmpty()) throw ApiError("暂无可硬解的 DASH 视频，请检查设备或账号权限")
+    if (videos.isEmpty()) throw ApiError("暂无可硬解的 DASH 视频")
     val audio = dash.array("audio").mapNotNull { it.jsonObject.track() }.maxWithOrNull(
-        compareBy<Track> { it.codec.startsWith("mp4a") }.thenBy { it.bandwidth })
+        compareBy<Track> { it.codec.startsWith("mp4a") }.thenBy { if (audioLow) -it.bandwidth else it.bandwidth })
     return Streams(num("timelength").takeIf { it > 0 } ?: dash.num("duration") * 1000, videos, audio)
 }
 

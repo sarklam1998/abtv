@@ -3,11 +3,13 @@ package com.sarklam.abtv
 import com.sarklam.abtv.network.*
 
 import android.os.Bundle
+import kotlinx.coroutines.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -36,7 +38,13 @@ class MainActivity : ComponentActivity() {
         val library = Library(applicationContext)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Night)) {
-                App(remember { Navigator(api, library) })
+                val scope = rememberCoroutineScope()
+                val opts = library.options
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalOptions provides opts,
+                    LocalDensity provides Density(density.density * opts.scale / 100, density.fontScale)) {
+                    App(remember { Navigator(api, library, scope) })
+                }
             }
         }
     }
@@ -59,11 +67,12 @@ class Entry(val id: String, val cid: Long?) {
     var detail by mutableStateOf<Detail?>(null)
     var related by mutableStateOf<List<Video>?>(null)
     val grid = LazyGridState()
-    val parts = LazyListState()
+    val parts = androidx.compose.foundation.lazy.LazyListState()
     var focus = "play"
 }
-class Navigator(val api: Api, val library: Library) {
-    var tab by mutableIntStateOf(0)
+class Navigator(val api: Api, val library: Library, scope: CoroutineScope) {
+    val playback = PlaybackRequests(api, scope)
+    var tab by mutableIntStateOf(library.options.startup)
     var rail by mutableStateOf(true)
     val feeds = List(5) { Feed() }
     var rank by mutableIntStateOf(0)
@@ -76,13 +85,21 @@ class Navigator(val api: Api, val library: Library) {
     var login by mutableStateOf(false)
     val stack = mutableStateListOf<Entry>()
     var playing by mutableStateOf<Int?>(null)
-    val settings = LazyListState()
+    var category by mutableIntStateOf(0)
     var settingIndex by mutableIntStateOf(0)
-    fun open(v: Video, cid: Long? = null) { stack.add(Entry(v.id, cid)) }
+    fun open(v: Video, cid: Long? = null) {
+        stack.add(Entry(v.id, cid))
+    }
     fun logout() {
+        playback.clear()
         api.session.clear()
         account = null; accountError = ""; mine = 0; folder = 0; feeds[3].reset()
     }
+}
+
+fun Navigator.closePlayer() {
+    playing = null
+    if (!library.options.showDetails && stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
 }
 
 private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Default.Star,
@@ -98,25 +115,27 @@ private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Defa
     BackHandler(nav.login || current != null || !nav.rail || nav.tab != 0) {
         when {
             nav.login -> nav.login = false
-            playing != null -> nav.playing = null
-            current != null -> nav.stack.removeAt(nav.stack.lastIndex)
+            playing != null -> nav.closePlayer()
+            current != null -> { nav.playback.clear(); nav.stack.removeAt(nav.stack.lastIndex) }
             !nav.rail -> rail.requestFocus()
             else -> nav.tab = 0
         }
     }
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xff14283b), Night, Night)))) {
+    val options = nav.library.options
+    Box(Modifier.fillMaxSize().background(if (options.black) Brush.linearGradient(listOf(Color.Black, Color.Black))
+        else Brush.linearGradient(listOf(Color(0xff14283b), Night, Night)))) {
         when {
             nav.login -> Login(nav)
-            playing != null && current != null -> PlayerScreen(nav, current.detail!!, playing)
+            playing != null && current?.detail != null -> PlayerScreen(nav, current.detail!!, playing)
             current != null -> key(current) { Details(nav, current) }
             else -> Row(Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxHeight().width(118.dp).background(Color(0x9907101d))
+                Column(Modifier.fillMaxHeight().width(if (options.compact) 68.dp else 118.dp).background(Color(0x9907101d)).verticalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Image(painterResource(R.drawable.mark), null, Modifier.size(32.dp))
-                        Label("ABTV", 21, bold = true)
+                        if (!options.compact) Label("ABTV", 21, bold = true)
                     }
                     Spacer(Modifier.height(10.dp))
                     tabs.forEachIndexed { i, (name, icon) ->
@@ -130,13 +149,13 @@ private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Defa
                                 }, active, onFocus = { nav.rail = true }) { tint ->
                             Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(icon, null, Modifier.size(19.dp), tint)
-                                Label(name, 16, tint, true)
+                                Icon(icon, name, Modifier.size(19.dp), tint)
+                                if (!options.compact) Label(name, 16, tint, true)
                             }
                         }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Label(nav.account?.name ?: "访客模式", 13, Soft)
+                    Spacer(Modifier.height(8.dp))
+                    if (!options.compact) Label(nav.account?.name ?: "访客模式", 13, Soft)
                 }
                 LaunchedEffect(nav.rail, nav.tab) { if (nav.rail) rail.requestFocus() }
                 key(nav.tab) {

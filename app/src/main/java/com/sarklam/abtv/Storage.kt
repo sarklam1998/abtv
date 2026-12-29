@@ -12,7 +12,23 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 @Serializable
 data class Options(val quality: Int = 80, val speed: Float = 1f, val bullets: Boolean = true,
-                   val opacity: Int = 75, val columns: Int = 4, val autoNext: Boolean = true)
+                   val opacity: Int = 75, val columns: Int = 4, val autoNext: Boolean = true,
+    val resume: Boolean = true, val exitEnd: Boolean = false, val loop: Boolean = false,
+    val forward: Int = 10, val backward: Int = 10, val hideSeconds: Int = 4,
+    val bottomBar: Boolean = false, val debug: Boolean = true, val fit: Int = 0,
+    val codec: String = "avc", val audioLow: Boolean = false,
+    val preload: Boolean = true, val quickStart: Boolean = false, val buffer: Int = 30,
+    val ipv4: Boolean = false, val official: Boolean = true,
+    val bulletSize: Int = 19, val bulletRows: Int = 7, val bulletSeconds: Int = 8,
+    val mono: Boolean = false, val hideRepeats: Boolean = false,
+    val startup: Int = 0, val scale: Int = 100, val compact: Boolean = false,
+    val focusZoom: Boolean = true, val showViews: Boolean = true, val showAuthor: Boolean = true,
+    val black: Boolean = false, val historyLimit: Int = 150, val saveSearch: Boolean = true,
+    val saveHistory: Boolean = true, val showDetails: Boolean = true
+) {
+    fun startQuality() = if (quickStart) minOf(quality, 32) else quality
+    fun seekMs(dir: Int) = 1000L * if (dir > 0) forward else -backward
+}
 
 class Library(context: Context) {
     private val prefs = context.getSharedPreferences("library", Context.MODE_PRIVATE)
@@ -27,14 +43,23 @@ class Library(context: Context) {
         private set
     var searches by mutableStateOf(read("searches", emptyList<String>()))
         private set
-    fun update(o: Options) { options = o; save("options", o) }
+    fun update(o: Options) {
+        options = o
+        save("options", o)
+        if (history.size > o.historyLimit) {
+            history = history.take(o.historyLimit)
+            save("history", history)
+        }
+    }
     fun search(text: String) {
+        if (!options.saveSearch && text.isNotBlank()) return
         searches = if (text.isBlank()) emptyList() else (listOf(text) + searches).distinct().take(16)
         save("searches", searches)
     }
     fun record(item: Watched?) {
+        if (!options.saveHistory && item != null) return
         history = if (item == null) emptyList() else
-            (listOf(item) + history.filterNot { it.cid == item.cid }).take(150)
+            (listOf(item) + history.filterNot { it.cid == item.cid }).take(options.historyLimit)
         save("history", history)
     }
 }

@@ -1,5 +1,7 @@
 package com.sarklam.abtv
 
+import com.sarklam.abtv.network.*
+
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -39,7 +41,7 @@ class LogicTest {
             {"id":64,"codecs":"hev1","baseUrl":"https://h"},
             {"id":64,"codecs":"avc1","base_url":"http://v","backup_url":["https://b"],
              "segment_base":{"initialization":"0-9","index_range":"10-25"}}]}}""").jsonObject
-        val streams = d.streams { it != "av01" }
+        val streams = d.streams { it.codec != "av01" }
         assertEquals(100000L, streams.lengthMs)
         assertEquals(listOf("https://v","https://b"), streams.pick(80).urls)
         assertEquals("10-25", streams.pick(16).index)

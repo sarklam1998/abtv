@@ -1,11 +1,12 @@
 package com.sarklam.abtv
 
+import com.sarklam.abtv.network.*
+
 import android.content.Context
 import androidx.compose.runtime.*
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import okhttp3.Cookie
-import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
@@ -39,7 +40,7 @@ class Library(context: Context) {
 }
 
 // Only first-party API calls use this jar. Images and media have their own session-free client.
-class Session(context: Context) : CookieJar {
+class Session(context: Context) : ApiSession {
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val origin = "https://api.bilibili.com/".toHttpUrl()
     private val cookies = prefs.getStringSet("entries", null).orEmpty()
@@ -57,7 +58,7 @@ class Session(context: Context) : CookieJar {
         prefs.edit().putStringSet("entries", this.cookies.filter { it.persistent && !it.hostOnly }
             .map { it.toString() }.toSet()).apply()
     }
-    fun visitor(spi: kotlinx.serialization.json.JsonObject) {
+    override fun visitor(spi: kotlinx.serialization.json.JsonObject) {
         saveFromResponse(origin, listOf("3", "4").mapNotNull { n ->
             spi.str("b_$n").takeIf { it.isNotBlank() }?.let {
                 Cookie.Builder().name("buvid$n").value(it).domain("bilibili.com").secure()
@@ -65,6 +66,6 @@ class Session(context: Context) : CookieJar {
             }
         })
     }
-    fun has(key: String) = loadForRequest(origin).any { it.name == key }
-    @Synchronized fun clear() { cookies.clear(); prefs.edit().clear().apply() }
+    override fun has(key: String) = loadForRequest(origin).any { it.name == key }
+    @Synchronized override fun clear() { cookies.clear(); prefs.edit().clear().apply() }
 }

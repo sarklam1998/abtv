@@ -1,9 +1,7 @@
-package com.sarklam.abtv
+package com.sarklam.abtv.network
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.*
-import java.net.URLEncoder
-import java.security.MessageDigest
 import java.util.Locale
 
 val json = Json { ignoreUnknownKeys = true }
@@ -97,35 +95,17 @@ private fun JsonObject.track(): Track? {
         seg.str("indexRange").ifEmpty { seg.str("index_range") }, num("width"), num("height"))
 }
 
-fun JsonObject.streams(supported: (String) -> Boolean): Streams {
+fun JsonObject.streams(supported: (Track) -> Boolean): Streams {
     val dash = obj("dash")
     val videos = dash.array("video").mapNotNull { it.jsonObject.track() }
-        .filter { supported(it.codec) }.sortedBy { !it.codec.startsWith("avc") }
+        .filter(supported).sortedBy { !it.codec.startsWith("avc") }
         .distinctBy { it.id }.sortedByDescending { it.id }
-    if (videos.isEmpty()) throw ApiError("暂无可解码的 DASH 视频，请检查账号权限或更换视频")
+    if (videos.isEmpty()) throw ApiError("暂无可硬解的 DASH 视频，请检查设备或账号权限")
     val audio = dash.array("audio").mapNotNull { it.jsonObject.track() }.maxByOrNull { it.bandwidth }
     return Streams(num("timelength").takeIf { it > 0 } ?: dash.num("duration") * 1000, videos, audio)
 }
 
 class ApiError(message: String, val code: Long = 0) : Exception(message)
-object Wbi {
-    private val positions = intArrayOf(46,47,18,2,53,8,23,32,15,50,10,31,58,3,45,35,
-        27,43,5,49,33,9,42,19,29,28,14,39,12,38,41,13)
-    fun mix(img: String, sub: String): String {
-        val src = img + sub
-        require(src.length >= 64)
-        return positions.map { src[it] }.joinToString("")
-    }
-    fun encode(s: String): String = URLEncoder.encode(s, "UTF-8")
-        .replace("+", "%20").replace("%7E", "~")
-    fun query(params: Map<String, String>, mix: String, now: Long): String {
-        val q = (params + ("wts" to now.toString())).toSortedMap().entries.joinToString("&") {
-            encode(it.key) + "=" + encode(it.value.filterNot { c -> c in "!'()*" })
-        }
-        val digest = MessageDigest.getInstance("MD5").digest((q + mix).toByteArray())
-        return q + "&w_rid=" + digest.joinToString("") { "%02x".format(it) }
-    }
-}
 
 data class Bullet(val ms: Long, val row: Int, val color: Int, val text: String)
 private val bulletTag = Regex("""<d\s+p="([^"]+)"[^>]*>([^<]+)</d>""")

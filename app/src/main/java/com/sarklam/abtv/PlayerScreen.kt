@@ -1,5 +1,7 @@
 package com.sarklam.abtv
 
+import com.sarklam.abtv.network.*
+
 import android.graphics.Paint
 import android.view.KeyEvent as Remote
 import androidx.activity.compose.BackHandler
@@ -47,7 +49,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     val settings = nav.library.options
     val focus = remember { FocusRequester() }
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
+        ExoPlayer.Builder(context, hardwareRenderers(context)).build().apply {
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             setHandleAudioBecomingNoisy(true)
         }

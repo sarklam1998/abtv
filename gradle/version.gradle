@@ -1,0 +1,30 @@
+// Reserve one number per APK-producing Gradle invocation. Both ABI outputs share it.
+def versionText = rootProject.file('VERSION').text.trim()
+if (!(versionText ==~ /[0-9]\.[0-9]\.[0-9]/) || versionText == '0.0.0') {
+    throw new GradleException("Invalid abtv version")
+}
+def packaging = gradle.startParameter.taskNames.any { task ->
+    def parts = task.tokenize(':')
+    parts && (parts.size() == 1 || parts[-2] == 'app') &&
+        parts.last() ==~ /(?i)(assemble|package|install|bundle|build)(debug|release)?/
+}
+def counter = rootProject.file('build.number')
+def lockFile = rootProject.file('.gradle/abtv-build.lock')
+lockFile.parentFile.mkdirs()
+def number = new RandomAccessFile(lockFile, 'rw').withCloseable { handle ->
+    handle.channel.lock().withCloseable {
+        def previous = counter.text.trim().toInteger()
+        def floor = providers.environmentVariable('ABTV_PREVIOUS_BUILD').orElse('0').get().toInteger()
+        def value = packaging ? Math.max(previous, floor) + 1 : previous
+        if (value < 1 || value > 2100000000) throw new GradleException("Invalid Android versionCode")
+        if (packaging) {
+            def temp = rootProject.file('.build.number.tmp')
+            temp.text = value.toString() + '\n'
+            java.nio.file.Files.move(temp.toPath(), counter.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+        value
+    }
+}
+ext.abtvVersion = versionText
+ext.abtvBuild = number

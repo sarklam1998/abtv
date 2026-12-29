@@ -2,9 +2,10 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <uses-feature android:name="android.software.leanback" android:required="false"/>
-    <application android:theme="@style/AppTheme" android:label="abtv"
+    <application android:name=".AbtvApplication" android:theme="@style/AppTheme" android:label="abtv"
         android:icon="@mipmap/ic_launcher" android:banner="@drawable/banner"
         android:usesCleartextTraffic="false" android:allowBackup="false">
+        <meta-data android:name="io.sentry.auto-init" android:value="false"/>
         <activity android:name=".MainActivity" android:screenOrientation="landscape"
             android:windowSoftInputMode="adjustResize" android:exported="true">
             <intent-filter>

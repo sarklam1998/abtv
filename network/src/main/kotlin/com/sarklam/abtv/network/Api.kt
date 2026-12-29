@@ -1,7 +1,5 @@
-package com.sarklam.abtv
+package com.sarklam.abtv.network
 
-import android.media.MediaCodecList
-import androidx.media3.common.MimeTypes
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -13,10 +11,11 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.Inflater
 import java.util.zip.InflaterInputStream
 
-private const val API = "https://api.bilibili.com/x/"
-private const val LOGIN = "https://passport.bilibili.com/x/passport-login/web/qrcode/"
-const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-const val REFERER = "https://www.bilibili.com/"
+interface ApiSession : CookieJar {
+    fun has(key: String): Boolean
+    fun visitor(spi: JsonObject)
+    fun clear()
+}
 
 fun Throwable.display() = when (this) {
     is ApiError -> message.orEmpty()
@@ -28,53 +27,59 @@ suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
 } catch (e: CancellationException) { throw e }
 catch (e: Exception) { Result.failure(e) }
 
-class Api(val session: Session) {
-    val publicClient = OkHttpClient.Builder().connectTimeout(8, TimeUnit.SECONDS)
+class Api(val session: ApiSession, private val playable: (Track) -> Boolean) {
+    val publicClient = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS).addInterceptor { chain ->
             chain.proceed(chain.request().newBuilder().header("User-Agent", UA)
                 .header("Referer", REFERER).build())
         }.build()
-    private val client = publicClient.newBuilder().cookieJar(session).callTimeout(18, TimeUnit.SECONDS).build()
+    private val client = publicClient.newBuilder().cookieJar(session).callTimeout(9, TimeUnit.SECONDS).build()
     private val visitorLock = Mutex()
     private val signingLock = Mutex()
     private var mix = ""
     private var expires = 0L
 
-    private suspend fun raw(url: String): JsonObject = withContext(Dispatchers.IO) {
+    private suspend fun raw(url: String, bootstrap: Boolean = false): JsonObject = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url).build()
-        for (retry in 0..2) {
+        val retries = if (bootstrap) 0 else 1
+        for (retry in 0..retries) {
             ensureActive()
             try {
-                client.newCall(req).execute().use {
+                val call = client.newCall(req)
+                if (bootstrap) call.timeout().timeout(5, TimeUnit.SECONDS)
+                call.execute().use {
                     if (!it.isSuccessful) throw IOException("HTTP ${it.code}")
                     return@withContext json.parseToJsonElement(it.body!!.string()).jsonObject
                 }
             } catch (e: Exception) {
-                if (retry == 2 || (e !is IOException && e !is SerializationException)) throw e
+                if (retry == retries || (e !is IOException && e !is SerializationException)) throw e
                 delay(350L * (retry + 1))
             }
         }
         throw IOException()
     }
+    private var retryVisitorAt = 0L
     private suspend fun visitor() = visitorLock.withLock {
-        if (!session.has("buvid3")) attempt {
-            session.visitor(raw(API + "frontend/finger/spi").obj("data"))
+        if (!session.has("buvid3") && System.currentTimeMillis() >= retryVisitorAt) attempt {
+            retryVisitorAt = System.currentTimeMillis() + 60_000
+            session.visitor(raw(Endpoint.Visitor.url, bootstrap = true).obj("data"))
         }
         Unit
     }
     private suspend fun signing(force: Boolean) = signingLock.withLock {
         if (force || System.currentTimeMillis() >= expires) {
-            val w = raw(API + "web-interface/nav").obj("data").obj("wbi_img")
+            val w = raw(Endpoint.Nav.url).obj("data").obj("wbi_img")
             fun name(k: String) = w.str(k).substringAfterLast('/').substringBefore('.')
             mix = Wbi.mix(name("img_url"), name("sub_url"))
-            expires = System.currentTimeMillis() + 3600000
+            expires = System.currentTimeMillis() + 7_200_000
         }
         mix
     }
-    private suspend fun get(path: String, vararg args: Pair<String, Any>, signed: Boolean = false): JsonElement {
+    private suspend fun get(endpoint: Endpoint, vararg args: Pair<String, Any>): JsonElement {
         visitor()
         val p = args.associate { it.first to it.second.toString() }
-        val base = if (path.startsWith(LOGIN)) path else API + path
+        val base = endpoint.url
+        val signed = endpoint.signed
         for (i in 0..1) {
             val query = if (signed) Wbi.query(p, signing(i > 0), System.currentTimeMillis() / 1000)
                 else p.entries.joinToString("&") { it.key + "=" + Wbi.encode(it.value) }
@@ -91,38 +96,34 @@ class Api(val session: Session) {
         throw ApiError("请求失败")
     }
     suspend fun popular(page: Int): Page {
-        val d = get("web-interface/popular", "pn" to page, "ps" to 20).jsonObject
+        val d = get(Endpoint.Popular, "pn" to page, "ps" to 20).jsonObject
         return Page(d.array("list").videos(), d.str("no_more") != "true")
     }
     suspend fun rank(kind: Int): Page {
         val data = when (kind) {
-            3 -> get("web-interface/popular/precious", "page_size" to 50, "page" to 1)
-            4 -> get("web-interface/ranking/v2", "rid" to 0, "type" to "all", signed = true)
-            else -> get("web-interface/popular", "pn" to 1, "ps" to 50)
+            3 -> get(Endpoint.Precious, "page_size" to 50, "page" to 1)
+            4 -> get(Endpoint.Ranking, "rid" to 0, "type" to "all")
+            else -> get(Endpoint.Popular, "pn" to 1, "ps" to 50)
         }.jsonObject.array("list")
         val metric = listOf("view", "like", "coin").getOrNull(kind)
         return Page(if (metric == null) data.videos() else data.ranked(metric))
     }
     suspend fun search(term: String, page: Int): Page {
-        val d = get("web-interface/wbi/search/type", "keyword" to term, "search_type" to "video",
-            "page" to page, signed = true).jsonObject
+        val d = get(Endpoint.Search, "keyword" to term, "search_type" to "video",
+            "page" to page, "pagesize" to 20, "order" to "totalrank").jsonObject
         return Page(d.array("result").videos(), page < d.num("numPages"))
     }
-    suspend fun detail(id: String) = get("web-interface/view", "bvid" to id).jsonObject.detail()
-    suspend fun related(id: String) = get("web-interface/archive/related", "bvid" to id).jsonArray.videos()
+    suspend fun detail(id: String) = get(Endpoint.View, "bvid" to id, "_" to System.currentTimeMillis()).jsonObject.detail()
+    suspend fun related(id: String) = get(Endpoint.Related, "bvid" to id).jsonArray.videos()
 
-    private val decoders by lazy {
-        MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filterNot { it.isEncoder }
-            .flatMap { it.supportedTypes.toList() }.toSet()
-    }
     suspend fun play(id: String, cid: Long, qn: Int) = withContext(Dispatchers.IO) {
-        get("player/wbi/playurl", "bvid" to id, "cid" to cid, "qn" to qn, "fnval" to 4048,
-            "fnver" to 0, "fourk" to 1, signed = true).jsonObject.streams {
-            MimeTypes.getMediaMimeType(it) in decoders
-        }
+        get(Endpoint.Play, "bvid" to id, "cid" to cid, "qn" to qn, "fnval" to 4048,
+            "fnver" to 0, "fourk" to 1, "voice_balance" to 0, "web_location" to 1315873,
+            *if (session.has("SESSDATA")) emptyArray() else arrayOf("try_look" to 1)
+        ).jsonObject.streams(playable)
     }
     suspend fun bullets(cid: Long) = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url("https://comment.bilibili.com/$cid.xml").build()
+        val req = Request.Builder().url(Endpoint.comments(cid)).build()
         val bytes = publicClient.newCall(req).execute().use {
             if (!it.isSuccessful) throw IOException()
             it.body!!.bytes()
@@ -133,23 +134,23 @@ class Api(val session: Session) {
     }
     suspend fun account(): Account? {
         if (!session.has("SESSDATA")) return null
-        val r = raw(API + "web-interface/nav")
+        val r = raw(Endpoint.Nav.url)
         if (r.num("code") == -101L) return null
         val d = r.obj("data")
         if (d.num("mid") <= 0) throw ApiError("无法获取账号信息")
         return Account(d.num("mid"), d.str("uname"), d.str("face").secure())
     }
     suspend fun qr(): Pair<String,String> {
-        val d = get(LOGIN + "generate").jsonObject
+        val d = get(Endpoint.Generate).jsonObject
         return d.str("url") to d.str("qrcode_key")
     }
-    suspend fun poll(key: String) = get(LOGIN + "poll", "qrcode_key" to key).jsonObject.num("code")
-    suspend fun folders(mid: Long) = get("v3/fav/folder/created/list-all", "up_mid" to mid)
+    suspend fun poll(key: String) = get(Endpoint.Poll, "qrcode_key" to key).jsonObject.num("code")
+    suspend fun folders(mid: Long) = get(Endpoint.Folders, "up_mid" to mid)
         .jsonObject.array("list").map { Folder(it.jsonObject.num("id"), it.jsonObject.str("title")) }
     suspend fun favorites(folder: Long, page: Int): Page {
-        val r = get("v3/fav/resource/list", "media_id" to folder, "pn" to page, "ps" to 20).jsonObject
+        val r = get(Endpoint.Favorites, "media_id" to folder, "pn" to page, "ps" to 20).jsonObject
         return Page(r.array("medias").videos(), r.str("has_more") == "true")
     }
-    suspend fun recent() = Page(get("web-interface/history/cursor", "type" to "archive", "ps" to 30)
+    suspend fun recent() = Page(get(Endpoint.History, "type" to "archive", "ps" to 30)
         .jsonObject.array("list").videos())
 }

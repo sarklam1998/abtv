@@ -1,5 +1,7 @@
 package com.sarklam.abtv
 
+import com.sarklam.abtv.network.*
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -69,7 +71,7 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
                 else -> confirm = true
             }
         },
-        Setting("abtv   v${BuildConfig.VERSION_NAME}", "关于与开源说明") { about = true }
+        Setting("abtv   v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", "关于与开源说明") { about = true }
     )
     Row(Modifier.padding(top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Label("设置", 25, bold = true)
@@ -99,7 +101,7 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
             runCatching { focus.requestFocus() }
         }
     }
-    if (about) InfoDialog("abtv   v${BuildConfig.VERSION_NAME}", """
+    if (about) InfoDialog("abtv   v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", """
         非官方哔哩哔哩电视客户端，与平台无隶属关系。视频与弹幕归相应权利人所有。
 
         开源组件

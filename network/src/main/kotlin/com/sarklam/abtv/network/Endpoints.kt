@@ -1,0 +1,27 @@
+package com.sarklam.abtv.network
+
+private const val API = "https://api.bilibili.com/x/"
+private const val LOGIN = "https://passport.bilibili.com/x/passport-login/web/qrcode/"
+internal const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+internal const val REFERER = "https://www.bilibili.com/"
+
+internal enum class Endpoint(val url: String, val signed: Boolean = false) {
+    Visitor(API + "frontend/finger/spi"),
+    Nav(API + "web-interface/nav"),
+    Popular(API + "web-interface/popular"),
+    Precious(API + "web-interface/popular/precious"),
+    Ranking(API + "web-interface/ranking/v2", true),
+    Search(API + "web-interface/wbi/search/type", true),
+    View(API + "web-interface/view"),
+    Related(API + "web-interface/archive/related"),
+    Play(API + "player/wbi/playurl", true),
+    Generate(LOGIN + "generate"),
+    Poll(LOGIN + "poll"),
+    Folders(API + "v3/fav/folder/created/list-all"),
+    Favorites(API + "v3/fav/resource/list"),
+    History(API + "web-interface/history/cursor");
+
+    companion object {
+        fun comments(cid: Long) = "https://comment.bilibili.com/$cid.xml"
+    }
+}

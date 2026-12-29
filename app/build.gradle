@@ -5,6 +5,13 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.serialization'
 }
 
+apply from: rootProject.file('gradle/version.gradle')
+
+def dsnFile = rootProject.file('../abtv-signing/sentry-dsn.txt')
+def sentryDsn = providers.gradleProperty('SENTRY_DSN')
+    .orElse(providers.environmentVariable('SENTRY_DSN'))
+    .getOrElse(dsnFile.isFile() ? dsnFile.getText('UTF-8') : '').trim()
+
 android {
     namespace 'com.sarklam.abtv'
     compileSdk 35
@@ -12,8 +19,12 @@ android {
         applicationId 'com.sarklam.abtv'
         minSdk 24
         targetSdk 35
-        versionCode 1
-        versionName '1.0.0'
+        versionCode abtvBuild
+        versionName abtvVersion
+    }
+    buildTypes {
+        debug { buildConfigField 'String', 'SENTRY_DSN', '""' }
+        release { buildConfigField 'String', 'SENTRY_DSN', groovy.json.JsonOutput.toJson(sentryDsn) }
     }
     splits {
         abi {
@@ -32,6 +43,7 @@ android {
 }
 
 dependencies {
+    implementation project(':network')
     implementation 'androidx.activity:activity-compose:1.10.1'
     implementation 'androidx.compose.foundation:foundation:1.9.1'
     implementation 'androidx.compose.material:material-icons-core:1.7.8'
@@ -45,6 +57,7 @@ dependencies {
     implementation 'io.coil-kt:coil-compose:2.7.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
+    implementation 'io.sentry:sentry-android-core:7.22.6'
     implementation 'com.google.zxing:core:3.5.3'
     testImplementation 'junit:junit:4.13.2'
 }

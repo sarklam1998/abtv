@@ -1,5 +1,7 @@
 package com.sarklam.abtv
 
+import com.sarklam.abtv.network.*
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
@@ -29,7 +31,7 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
-        val api = Api(Session(applicationContext))
+        val api = Api(Session(applicationContext), ::supportsVideo)
         Coil.setImageLoader(ImageLoader.Builder(applicationContext).okHttpClient(api.publicClient).build())
         val library = Library(applicationContext)
         setContent {

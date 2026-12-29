@@ -11,4 +11,4 @@ export JAVA_TOOL_OPTIONS="-Djava.net.preferIPv4Stack=true -Duser.home=$GRADLE_US
 args=(--no-daemon --offline --max-workers=1 -I scripts/cached.gradle
   '-Dorg.gradle.jvmargs=-Xmx920m -XX:ActiveProcessorCount=2 -XX:+UseSerialGC -XX:ReservedCodeCacheSize=96m -Dfile.encoding=UTF-8')
 ./gradlew "${args[@]}" :app:mergeExtDexRelease
-./gradlew "${args[@]}" testDebugUnitTest assembleRelease
+./gradlew "${args[@]}" :network:test :app:testDebugUnitTest :app:assembleRelease

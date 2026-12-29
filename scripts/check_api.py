@@ -6,7 +6,7 @@ import requests
 
 http = requests.Session()
 http.headers.update({
-    'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36',
     'Referer': 'https://www.bilibili.com/'
 })
 order = [46,47,18,2,53,8,23,32,15,50,10,31,58,3,45,35,27,43,5,49,33,9,42,19,29,28,14,39,12,38,41,13]
@@ -39,14 +39,14 @@ if __name__ == '__main__':
     mix = ''.join(seed[i] for i in order)
     hot = api('web-interface/popular', pn=1, ps=20)['list']
     print('热门', len(hot))
-    results = api('web-interface/wbi/search/type', True, search_type='video', keyword='安卓', page=1)['result']
+    results = api('web-interface/wbi/search/type', True, search_type='video', keyword='安卓', page=1, pagesize=20, order='totalrank')['result']
     assert results
     print('搜索', len(results))
     bvid = hot[0]['bvid']
-    view = api('web-interface/view', bvid=bvid)
+    view = api('web-interface/view', bvid=bvid, _=int(time.time()*1000))
     cid = view['pages'][0]['cid']
     print('详情', bvid, len(view['pages']))
-    dash = api('player/wbi/playurl', True, bvid=bvid, cid=cid, qn=80, fnval=4048, fnver=0, fourk=1)['dash']
+    dash = api('player/wbi/playurl', True, bvid=bvid, cid=cid, qn=80, fnval=4048, fnver=0, fourk=1, voice_balance=0, web_location=1315873, try_look=1)['dash']
     assert dash['video'] and dash['audio']
     print('DASH 视频 / 音频', len(dash['video']), len(dash['audio']))
     print('相关', len(api('web-interface/archive/related', bvid=bvid)))

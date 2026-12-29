@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+exec git --git-dir="$root/.local-git" --work-tree="$root" "$@"

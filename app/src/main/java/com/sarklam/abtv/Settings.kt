@@ -257,6 +257,8 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
     if (about) InfoDialog("ABTV   v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", """
         非官方哔哩哔哩电视客户端，与平台无隶属关系。视频与弹幕归相应权利人所有。
 
+        ABTV 采用 MIT 许可证，© 2026 Sark Lam。
+
         开源组件
         AndroidX Compose、TV、Media3、Kotlin、OkHttp、Coil、ZXing 和 kotlinx.serialization 使用 Apache License 2.0。
         https://www.apache.org/licenses/LICENSE-2.0

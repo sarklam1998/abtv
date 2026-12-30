@@ -1,6 +1,6 @@
 ---
 name: abtv-release
-description: 发布 ABTV 新版本时使用。升级版本、编写中文日志、测试和签名双 ABI APK、创建 v* 标签、核查 GitHub Actions 产物、交接 bundle 及验证覆盖安装。
+description: 发布 ABTV 新版本或修复未成功的发版时使用。选择版本与标签、编写中文日志、测试和签名双 ABI APK、创建 v* 标签、核查 GitHub Actions 产物、交接 bundle 及验证覆盖安装。
 ---
 
 # ABTV 发版
@@ -9,13 +9,13 @@ description: 发布 ABTV 新版本时使用。升级版本、编写中文日志�
 
 ## 版本
 
-- versionName 取自 VERSION，格式为单个十进制数字组成的 x.y.z。按主版本、次版本、补丁版本理解发布影响，中文日志标注兼容性。项目按每轮交付顺序递增，固定进位规则优先于常规 SemVer 自由跳号。首版 0.0.1，下一版 0.0.2。0.0.9 → 0.1.0，0.9.9 → 1.0.0，9.9.9 后先重新确定规则。
-- 每轮新交付执行一次 `python3 scripts/version.py next` 预览，再用 `python3 scripts/version.py bump` 更新 VERSION 和 README。已为本轮递增后重试构建时不要再次 bump。检查文档链接、APK 文件名和更新日志。标签必须精确等于 v 加 versionName，如 v0.0.2。
+- versionName 取自 VERSION，格式为单个十进制数字组成的 x.y.z。按主版本、次版本、补丁版本理解发布影响，中文日志标注兼容性。项目按成功发布的版本顺序递增，固定进位规则优先于常规 SemVer 自由跳号。首版 0.0.1，下一版 0.0.2。0.0.9 → 0.1.0，0.9.9 → 1.0.0，9.9.9 后先重新确定规则。
+- 仅在上一版本已成功发布、准备下一正式版本时执行一次 `python3 scripts/version.py next` 预览，再用 `python3 scripts/version.py bump` 更新 VERSION 和 README。发版失败或尚未发布成功，修复时不升版本号，不执行 bump。沿用同一个标签和日志章节。检查文档链接、APK 文件名和更新日志。标签必须精确等于 v 加 versionName，如 v0.0.2。
 - build.number 记录 versionCode。每次标准 APK 构建调用预留一个新号，两种 ABI 共享，失败允许跳号，测试和 Lint 不占号。不得回退。跨机器时把上一 Release 附件 build.number 作为环境变量 ABTV_PREVIOUS_BUILD 的下限。CI 再构建会分配新号，发布验收以附件编号为准。
 
 ## 中文更新日志
 
-用 `git describe --tags --abbrev=0 --match 'v*' HEAD` 找前一版。执行 `git log --no-merges --format='%s' 上一标签..HEAD` 和 `git diff --stat 上一标签`，再看未提交修改。没有旧标签时查看上一交付提交或首版全部记录。合并同一功能的重复提交，按新增、修复、优化分类。写用户能看到的变化、入口、默认值与影响，移除空分类、内部名称、敏感内容和未经验证的承诺。
+以 GitHub 上一个成功发布的正式版本为基准。用 `gh release list --exclude-drafts --exclude-pre-releases` 核对，排除未成功发布的本地标签。执行 `git log --no-merges --format='%s' 上一标签..HEAD` 和 `git diff --stat 上一标签`，再看未提交修改。没有旧标签时查看上一交付提交或首版全部记录。合并同一功能的重复提交，按新增、修复、优化分类。写用户能看到的变化、入口、默认值与影响，移除空分类、内部名称、敏感内容和未经验证的承诺。
 
 在 CHANGELOG.md 顶部添加唯一版本章节。模板如下。
 
@@ -66,11 +66,11 @@ description: 发布 ABTV 新版本时使用。升级版本、编写中文日志�
 
 ## 发布清单
 
-1. 确认上版提交、标签及编号，按上述规则升级并写日志。运行 `python3 scripts/notes.py`，确认只输出本版中文内容。
+1. 确认上版发布状态、提交、标签及编号。先判断是新版本还是未发布修复，再按规则确定版本并写日志。运行 `python3 scripts/notes.py`，确认只输出本版中文内容。
 2. 执行 `./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease`。本机离线可用 scripts/build-cached.sh。
 3. 执行 `scripts/sign.sh /home/hatch/workspace/abtv-signing`。该命令调用 scripts/verify.sh，检查版本、ABI、入口、zipalign、apksigner、证书，并写 SHA256SUMS 和 build.number。更新 releases/verification.txt，记录测试结果和未覆盖项。
-4. 检查 git status，逐项暂存实现、文档、VERSION 和 build.number。运行 `git diff --cached --check`，提交并确认工作区干净。核对标签未被占用，禁止覆盖已发布标签。
-5. 在提交上创建标签，交接时包含标签引用。
+4. 检查 git status，逐项暂存实现、文档、VERSION 和 build.number。运行 `git diff --cached --check`，提交并确认工作区干净。开发过程中分小步提交，全部验证完成后再推送。禁止覆盖已发布标签。
+5. 首次创建标签时按下方命令操作。若同名标签已存在且发版失败，按下文的重试步骤移动标签，然后重新生成并验证 bundle。
 
 ```bash
 tag="v$(cat VERSION)"
@@ -81,7 +81,24 @@ git bundle verify releases/abtv-main.bundle
 ```
 
 6. 仅在获准远程发布时，从正式仓库执行 `git push origin main` 和 `git push origin "refs/tags/$tag"`。只有推送 v* 标签触发发布。普通分支推送和 PR 不触发。检查 Actions 的 Android Release 任务。工作流校验标签和重复 Release，计算编号，执行测试与 Lint、构建和签名，发布 arm64-v8a 与 armeabi-v7a 两个 APK、SHA256SUMS 和 build.number。签名步骤结束后清理临时密钥库。
-7. 失败时查看对应步骤。先核对签名配置、上版编号和日志章节。未发布的同一提交可重跑失败任务。已发布版本发现问题时发布下一版本。
+7. 失败时先读失败步骤日志并确认是否已产生 Release。已成功发布的版本发现问题时发布下一版本。
+
+## 发版失败或未发布成功
+
+- 例如 v0.0.5 构建失败且没有成功发布，修复后仍是 0.0.5。确认 GitHub Release 和对应 Actions 运行状态。仅有标签不代表发布成功。网络或权限错误不能当作未发布的证据。若有草稿或残缺的 Release，先核对并处理该记录，避免与工作流的重复发布保护冲突。
+- 仅重试同一提交的临时故障可重跑原任务。改了代码或工作流时，更新原日志章节与同版 APK 文件名，按清单重新测试、构建、签名，提交修复。每次构建都递增 build.number，换机器时将此前最高构建号传入 ABTV_PREVIOUS_BUILD。误升版本时只还原版本名和文档，保留修复及构建号。
+- 对确认尚未成功发布的标签，在最终提交上执行以下本地操作。交接时核对解引用后的提交，并提醒接手者显式更新其已有的同名标签。
+
+```bash
+tag="v$(cat VERSION)"
+python3 scripts/version.py check-tag "$tag"
+git tag -fa "$tag" -m "ABTV $tag ($(cat build.number))" HEAD
+test "$(git rev-parse "$tag^{}")" = "$(git rev-parse main)"
+git bundle create releases/abtv-main.bundle main "refs/tags/$tag"
+git bundle verify releases/abtv-main.bundle
+```
+
+- 由监督方推送时到此交接。若已明确授权自行发布，先用 `git ls-remote --refs origin "refs/tags/$tag"` 核实远端旧标签对象 ID。远端没有标签则按首次推送处理。已有未发布标签时，核实对象与预期一致，先推送 main，再使用 `git push --force-with-lease="refs/tags/$tag:$old" origin "refs/tags/$tag:refs/tags/$tag"` 移动同一标签重新触发 Actions。`old` 必须是已核实的远端旧标签对象 ID，不可用提交 ID 代替。若远端已变化，重新核对发布状态，禁止强推其他标签或分支。
 
 ## 发版后验证
 

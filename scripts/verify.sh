@@ -15,6 +15,8 @@ for abi in arm64-v8a armeabi-v7a; do
     grep -Fxq "native-code: '$abi'" <<<"$badging"
     grep -Fxq "minSdkVersion:'28'" <<<"$badging"
     grep -Eq "^application: label='ABTV' icon='[^']+' banner='[^']+'" <<<"$badging"
+    grep -Eq "^leanback-launchable-activity: name='com.sarklam.abtv.MainActivity'.*banner='[^']+'" <<<"$badging"
+    python3 ../scripts/verify_banner.py "$tools/aapt2" "$apk"
     # Android ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE = 0.
     grep -Eq 'android:screenOrientation\([^)]*\)=0$' <<<"$tree"
     grep -Eq 'android:resizeableActivity\([^)]*\)=false$' <<<"$tree"

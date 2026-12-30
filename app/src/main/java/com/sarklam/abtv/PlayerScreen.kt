@@ -55,6 +55,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     val next = index < detail.parts.lastIndex
     val settings = nav.library.options
     val focus = remember { FocusRequester() }
+    var debugHidden by remember { mutableStateOf(false) }
     var decoder by remember { mutableStateOf("—") }
     var videoNode by remember { mutableStateOf("—") }
     var audioNode by remember { mutableStateOf("—") }
@@ -113,6 +114,13 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
                 .getOrDefault(emptyList())
         }
     }
+    // Latch off after playback starts. Pauses, seeking and controls must not reopen the overlay.
+    LaunchedEffect(playing, firstFrame, retry) {
+        if (settings.debug && playing && firstFrame > 0 && !debugHidden) {
+            delay(1800)
+            debugHidden = true
+        }
+    }
     LaunchedEffect(active, playing) {
         if (active != null && playing && settings.skipMode == 2 &&
             active.active(player.currentPosition, duration)) skip(active)
@@ -134,7 +142,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     DisposableEffect(player, lifecycle) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
-                if (firstFrame == 0L) firstFrame = SystemClock.elapsedRealtime() - opened
+                if (firstFrame == 0L) firstFrame = (SystemClock.elapsedRealtime() - opened).coerceAtLeast(1L)
             }
             override fun onPlaybackStateChanged(state: Int) {
                 loading = state == Player.STATE_BUFFERING
@@ -175,7 +183,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
         var ticks = 0
         while (true) {
             delay(250)
-            if (settings.debug) buffered = player.totalBufferedDuration
+            if (settings.debug && !debugHidden) buffered = player.totalBufferedDuration
             if (started && pending < 0) pos = player.currentPosition
             if (++ticks % 40 == 0 && playing) save()
         }
@@ -183,6 +191,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
     LaunchedEffect(retry) {
         loading = true; error = ""
         opened = SystemClock.elapsedRealtime()
+        debugHidden = false
         firstFrame = 0L
         timing = "等待地址"
         attempt { nav.playback.load(detail.video.id, part.cid, quality, settings) }
@@ -210,7 +219,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
             videoNode = "—"; audioNode = "—"
             val source = withContext(Dispatchers.Default) {
                 data.source(nav.api.publicClient, quality, recovery, settings) { video, host ->
-                    if (settings.debug) {
+                    if (settings.debug && !debugHidden) {
                         if (video) videoNode = host else audioNode = host
                     }
                 }
@@ -428,7 +437,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
             Box(Modifier.align(Alignment.BottomStart).height(3.dp)
                 .fillMaxWidth((pos.toFloat() / duration).coerceIn(0f, 1f)).background(palette.accent))
         }
-        if (settings.debug && mode != Mode.Choices && (!narrow || mode == Mode.Hidden)) {
+        if (settings.debug && !debugHidden && mode != Mode.Choices) {
             val track = data?.pick(quality)
             val status = when {
                 error.isNotEmpty() -> "失败"
@@ -443,7 +452,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
                 mode == Mode.Hidden -> 14
                 else -> 98
             }
-            Column(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = bottom.dp)
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, bottom = bottom.dp)
                 .widthIn(max = 360.dp).background(Color.Black.copy(.72f), Corners).padding(10.dp, 6.dp)) {
                 Label("$timing   首帧 ${if (firstFrame > 0) firstFrame else "—"} ms", 11, palette.accent)
                 Label("V  $videoNode", 11)

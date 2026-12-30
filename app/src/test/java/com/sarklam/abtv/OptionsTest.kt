@@ -7,6 +7,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class OptionsTest {
+    @Test fun upgradePreferencesAndDebugSwitch() {
+        val old = json.decodeFromString<Options>("""{"debug":false}""")
+        assertFalse(old.debug)
+        assertEquals(UpdateRoute.Direct, UpdateRoute.saved(old.updateHost))
+        for (route in UpdateRoute.entries) {
+            val saved = old.copy(updateHost = route.host)
+            assertEquals(saved, json.decodeFromString<Options>(json.encodeToString(saved)))
+        }
+    }
+
     @Test fun previousPreferencesSurviveUpgrade() {
         val old = json.decodeFromString<Options>("""{"quality":64,"opacity":25,"bullets":false}""")
         assertEquals(64, old.startQuality())

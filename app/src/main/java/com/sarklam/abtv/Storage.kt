@@ -26,7 +26,8 @@ data class Options(val quality: Int = 80, val speed: Float = 1f, val bullets: Bo
     val black: Boolean = false, val theme: String = "", val historyLimit: Int = 150, val saveSearch: Boolean = true,
     val saveHistory: Boolean = true, val showDetails: Boolean = true,
     val skipMode: Int = 0, val skipTypes: Set<String> = setOf("sponsor"),
-    val cellularQuality: Int = 0, val blockColor: Boolean = false, val blockedWords: String = ""
+    val cellularQuality: Int = 0, val blockColor: Boolean = false, val blockedWords: String = "",
+    val updateHost: String = ""
 ) {
     fun startQuality(cellular: Boolean = false): Int {
         val target = if (cellular && cellularQuality > 0) cellularQuality else quality

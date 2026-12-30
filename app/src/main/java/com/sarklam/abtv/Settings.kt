@@ -59,6 +59,7 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
     var cache by remember { mutableStateOf("—") }
     var confirm by remember(group) { mutableStateOf("") }
     var pickingTheme by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
     var codecs by remember { mutableStateOf<String?>(null) }
     var move by remember { mutableIntStateOf(0) }
@@ -155,6 +156,10 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
             }
         }
         else -> listOf(
+            Setting("更新线路", UpdateRoute.saved(o.updateHost).title) {
+                update(o.copy(updateHost = UpdateRoute.entries.next(UpdateRoute.saved(o.updateHost)).host))
+            },
+            Setting("检查更新", "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") { checking = true },
             Setting("设备与系统", android.os.Build.MODEL) {
                 val m = context.resources.displayMetrics
                 val disk = android.os.StatFs(context.filesDir.path)
@@ -223,6 +228,9 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
                 }
             }
         }
+    }
+    if (checking) UpdateDialog(UpdateRoute.saved(o.updateHost), { host -> update(o.copy(updateHost = host)) }) {
+        checking = false
     }
     if (editingWords) {
         var input by remember { mutableStateOf(o.blockedWords) }

@@ -69,14 +69,14 @@ import androidx.compose.ui.semantics.*
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Cover(video.image, video.title, Modifier.fillMaxWidth(.43f).aspectRatio(16f/9)
-                    .clip(Corners).background(Panel).pointerInput(part) {
+                    .clip(Corners).background(palette.panel).pointerInput(part) {
                         detectTapGestures { nav.playing = part }
                     })
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Label(video.title, 23, bold = true, lines = 2)
-                    Label("UP  ·  ${video.creator}", 16, Mint, true)
-                    Label("${count(video.views)} 播放    ${count(detail.likes)} 赞    ${count(detail.coins)} 投币    ${count(detail.comments)} 弹幕", 14, Soft)
-                    Label(detail.desc.ifBlank { "暂无简介" }, 14, Soft, lines = 2)
+                    Label("UP  ·  ${video.creator}", 16, palette.accent, true)
+                    Label("${count(video.views)} 播放    ${count(detail.likes)} 赞    ${count(detail.coins)} 投币    ${count(detail.comments)} 弹幕", 14, palette.secondary)
+                    Label(detail.desc.ifBlank { "暂无简介" }, 14, palette.secondary, lines = 2)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val resume = history?.resume ?: 0
                         DetailButton(if (resume > 0) "▷  续播 P${part+1}  ${clock(resume/1000)}" else "▷  立即播放",
@@ -135,9 +135,9 @@ import androidx.compose.ui.semantics.*
                 if (it.type == KeyEventType.KeyUp) click()
                 true
             }
-        }.focusable().background(if (focused) Mint else Panel, Corners)
-        .border(2.dp, if (focused) White else if (primary) Mint else Soft, Corners)
+        }.focusable().background(if (focused) palette.accent else palette.panel, Corners)
+        .border(2.dp, if (focused) palette.text else if (primary) palette.accent else palette.secondary, Corners)
         .padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-        Label(title, 15, if (focused) Night else White, true)
+        Label(title, 15, if (focused) palette.onAccent else palette.text, true)
     }
 }

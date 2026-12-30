@@ -27,10 +27,12 @@
 | --- | --- |
 | 播放 | 清晰度、硬解编码偏好、音频码率、倍速、起播位置、画面比例、快进和快退步长、自动下一 P、单集循环、末集退出、进度条隐藏时间、常驻进度条、调试信息 |
 | 弹幕 | 开关、不透明度、字号、行数、滚动时长、统一白色、去重 |
-| 界面 | 启动栏目、背景、缩放、卡片列数、精简侧栏、焦点放大、播放量、作者、播放前详情页 |
+| 界面 | 启动栏目、界面主题、缩放、卡片列数、精简侧栏、焦点放大、播放量、作者、播放前详情页 |
 | 网络 | 详情页预取、起播画质、最大缓冲时长、媒体仅 IPv4、官方镜像补充 |
 | 存储 | 观看与搜索记录开关、观看记录上限、清空记录、清理图片缓存、重置设置 |
 | 账号和设备 | 登录与退出、设备系统和内存、显示参数、存储、解码器、版本和许可 |
+
+在 **设置 → 界面 → 界面主题** 选择深海夜色、B站粉、云朵浅色、极光蓝、松林绿或纯黑。预览卡片展示每套主题的背景、文字和焦点色，选中后立即生效并保存在本机。升级时保留旧版纯黑偏好，其他用户默认使用深海夜色。云朵浅色下的视频浮层沿用深色衬底与亮色文字。
 
 默认画质与 PiliBTRTV 的 initialQn 一致（80，即 1080P）。预取只在详情页请求当前分 P 的播放地址，最多复用一分钟，不下载正片。快速起播将初始目标限制在 480P 以内，播放中仍可手动切换可用画质。常规和快速模式的起播缓冲目标分别为 900 ms 和 400 ms，再缓冲目标为 1800 ms。最大缓冲时间默认 30 秒，实际受可用内存和网络影响。
 
@@ -52,7 +54,21 @@ DSN 通过 Gradle 属性 SENTRY_DSN、同名环境变量或工程外 `../abtv-si
 
 `build.number` 记录 Android versionCode，设置页以“版本名 (构建编号)”展示。使用标准 assembleDebug、assembleRelease 或 build 任务时，每次 Gradle 调用分配一个编号，双 ABI 一致。计数在配置时预留，失败可跳号，测试及依赖准备不单独占号。保留此文件并提交，跨机器重建时应把已发布的最新编号传给 `ABTV_PREVIOUS_BUILD` 作为下限。升级关系以相同证书和更高 versionCode 为准。
 
-测试期间仅手动构建，仓库未配置 GitHub Actions，也没有应用内自动更新。测试完成后再考虑按 `vX.Y.Z` 标签自动发版和应用内更新。
+[Android Release 工作流](.github/workflows/release.yml) 仅在推送匹配 `v*` 的标签时运行。普通分支推送、PR 和手动操作均不会触发。标签必须与 `VERSION` 对应，例如 `v0.0.1`。发布前更新 CHANGELOG、核对 `python3 scripts/notes.py` 和版本号，确认提交后创建版本标签。仅在获准发布时推送标签。
+
+工作流运行单测及 Release Lint，构建、签名并验证两种 ABI，在 GitHub Release 附带 arm64-v8a 和 armeabi-v7a APK、SHA256SUMS 与 build.number。CI 结合仓库计数与上一份 Release 的编号分配新的 versionCode，因此重新构建的包可能与本地交付包编号不同。已存在的 Release 不会被覆盖。
+
+在仓库 Settings → Secrets and variables → Actions 中配置以下 Secrets。密钥库和明文凭据不入库，工作流在临时目录还原密钥库并在签名步骤结束时清理。
+
+| Secret | 用途 |
+| --- | --- |
+| `KEYSTORE_BASE64` | 原签名密钥库的单行 Base64 编码 |
+| `KEYSTORE_PASSWORD` | 密钥库密码 |
+| `KEY_ALIAS` | 签名密钥别名 |
+| `KEY_PASSWORD` | 签名密钥密码 |
+| `SENTRY_DSN` | Release 构建的错误上报配置 |
+
+应用内自动更新留待测试完成后再实现。
 
 维护说明见 [网络 skill](.agents/skills/bilibili-network/SKILL.md) 和 [发版 skill](.agents/skills/abtv-release/SKILL.md)。本机 .agents 只读，两个文件已纳入 Git 树，可在恢复后的仓库查看。本地交付目录 releases/skills/ 另存一份副本。
 

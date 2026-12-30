@@ -33,10 +33,10 @@ description: 为 abtv 准备版本、构建编号、更新日志、双 ABI Andro
 ## 构建与发布
 
 1. `./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease`。本机低内存时可用 `scripts/build-cached.sh`。最低 Android 9（API 28）。本地只做静态验收，设备测试由监督方安排。Release 只保留 arm64-v8a 和 armeabi-v7a。
-2. 本机执行 `scripts/sign.sh /home/hatch/workspace/abtv-signing`，复用现有证书。保持签名材料在仓库外，说明文件和密钥库权限 600。不要在命令行参数、日志、缓存归档或提交中泄露密码。未来自动化预留 KEYSTORE_BASE64（PKCS12 单行编码）、KEYSTORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD。缺少密钥或指纹不符时停止，禁止自动换证。
+2. 本机执行 `scripts/sign.sh /home/hatch/workspace/abtv-signing`，复用现有证书。保持签名材料在仓库外，说明文件和密钥库权限 600。不要在命令行参数、日志、缓存归档或提交中泄露密码。GitHub Actions 签名步骤从 Secrets 读取  KEYSTORE_BASE64（PKCS12 单行编码）、KEYSTORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD。缺少密钥或指纹不符时停止，禁止自动换证。
 3. Sentry 组织 sarklam，项目 abtv。SENTRY_DSN 通过 GitHub Secret 或本机工程外文件注入。空值关闭上报，正式发版检查注入状态，勿打印值。禁传 Cookie、账号、请求 URL、截图、二维码和异常消息。
 4. 运行 `scripts/verify.sh`，比对 aapt2 的版本、包名、双入口和单一 ABI，核对 zipalign、apksigner、两包证书和 SHA256SUMS。对比上版包名、签名证书和 versionCode，确认满足覆盖升级条件。
-5. 确定发布提交后用 `python3 scripts/version.py check-tag "v$(cat VERSION)"` 核对。授权发布时创建同名 Git 标签，仅推送该标签。当前工作区由监督方负责恢复与推送，遵守移交安排。当前测试期手动构建，不添加工作流或启用 GitHub Actions。不覆盖已有 Release，不移动已发布标签。
+5. 确定发布提交后用 `python3 scripts/version.py check-tag "v$(cat VERSION)"` 核对。授权发布时创建同名 Git 标签，仅推送该标签。当前工作区由监督方负责恢复与推送，遵守移交安排。只有推送 v* 标签会触发 .github/workflows/release.yml，普通分支推送、PR 与手动触发均未启用。工作流核对 VERSION 和标签，读取上一 Release 编号，执行单测、Lint、双 ABI 构建和验签，再发布两份 APK、SHA256SUMS 和 build.number。不覆盖已有 Release，不移动已发布标签。
 
 ## 发版后
 

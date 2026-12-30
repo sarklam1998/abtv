@@ -20,15 +20,9 @@ import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 
 val LocalOptions = staticCompositionLocalOf { Options() }
-val Night = Color(0xff09121f)
-val Panel = Color(0xff19293d)
-val Mint = Color(0xff69f1d2)
-val Warm = Color(0xffffa078)
-val Soft = Color(0xffadbed2)
-val White = Color(0xfff4f8ff)
 val Corners = RoundedCornerShape(10.dp)
 
-@Composable fun Label(value: String, size: Int = 15, color: Color = White, bold: Boolean = false,
+@Composable fun Label(value: String, size: Int = 15, color: Color = palette.text, bold: Boolean = false,
                       lines: Int = 1, modifier: Modifier = Modifier) {
     Text(value, modifier, color = color, fontSize = size.sp, lineHeight = (size + 5).sp,
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
@@ -50,15 +44,15 @@ val Corners = RoundedCornerShape(10.dp)
         }
         .clip(Corners)
         .background(when {
-            solid -> Mint
-            selected -> Color(0xff204144)
-            else -> Panel
+            solid -> palette.accent
+            selected -> palette.selected
+            else -> palette.panel
         })
         .border(if (focused) 2.dp else 1.dp,
-            when { focused -> if (card) Mint else White; selected -> Mint.copy(.65f)
-                else -> Color.White.copy(.055f) }, Corners)
+            when { focused -> if (card) palette.accent else palette.text; selected -> palette.accent.copy(.65f)
+                else -> palette.text.copy(.10f) }, Corners)
         .clickable(onClick = click), contentAlignment = Alignment.Center) {
-        content(when { solid -> Night; selected -> Mint; else -> White })
+        content(when { solid -> palette.onAccent; selected -> palette.accent; else -> palette.text })
     }
 }
 
@@ -73,23 +67,23 @@ val Corners = RoundedCornerShape(10.dp)
                           focus: () -> Unit = {}, click: () -> Unit) {
     Target(click, modifier.fillMaxWidth(), card = true, onFocus = focus) {
         Column {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f/9).background(Color(0xff24364c))) {
-                Label("ABTV", 20, Soft.copy(.5f), true, modifier = Modifier.align(Alignment.Center))
+            Box(Modifier.fillMaxWidth().aspectRatio(16f/9).background(palette.selected)) {
+                Label("ABTV", 20, palette.secondary.copy(.5f), true, modifier = Modifier.align(Alignment.Center))
                 Cover(v.image, v.title, Modifier.matchParentSize())
                 Box(Modifier.fillMaxWidth().fillMaxHeight(.45f).align(Alignment.BottomCenter)
                     .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.8f)))))
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp, 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (LocalOptions.current.showViews && v.views > 0) Label("▷  " + count(v.views), 12)
+                    if (LocalOptions.current.showViews && v.views > 0) Label("▷  " + count(v.views), 12, Color.White)
                     Spacer(Modifier.weight(1f))
-                    Label(v.length, 12, bold = true)
+                    Label(v.length, 12, Color.White, bold = true)
                 }
-                if (badge.isNotEmpty()) Label(badge, 12, Night, true, modifier = Modifier
-                    .padding(7.dp).clip(RoundedCornerShape(5.dp)).background(Mint).padding(6.dp, 2.dp))
+                if (badge.isNotEmpty()) Label(badge, 12, palette.onAccent, true, modifier = Modifier
+                    .padding(7.dp).clip(RoundedCornerShape(5.dp)).background(palette.accent).padding(6.dp, 2.dp))
             }
             Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
                 Label(v.title, 15, bold = true, lines = 2, modifier = Modifier.height(41.dp))
-                if (LocalOptions.current.showAuthor) Label(v.creator, 13, Soft, modifier = Modifier.padding(top = 3.dp))
+                if (LocalOptions.current.showAuthor) Label(v.creator, 13, palette.secondary, modifier = Modifier.padding(top = 3.dp))
             }
         }
     }
@@ -98,7 +92,7 @@ val Corners = RoundedCornerShape(10.dp)
 @Composable fun Status(text: String, retry: (() -> Unit)? = null, auto: Boolean = false) {
     Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Label(text, 16, Soft, lines = 3)
+        Label(text, 16, palette.secondary, lines = 3)
         if (retry != null) {
             val req = remember { FocusRequester() }
             Pill("重新加载", Modifier.focusRequester(req), click = retry)

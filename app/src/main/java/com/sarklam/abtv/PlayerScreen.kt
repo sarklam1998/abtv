@@ -330,19 +330,19 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val shown = if (pending >= 0) pending else pos
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Label("${clock(shown/1000)}   /   ${clock(duration/1000)}", 16, Mint, true)
+                    Label("${clock(shown/1000)}   /   ${clock(duration/1000)}", 16, palette.accent, true)
                     Label(if (enabled && bulletError) "弹幕加载失败" else if (enabled && bullets?.isEmpty() == true)
                         "暂无弹幕" else "", 14)
                 }
-                Box(Modifier.fillMaxWidth().height(5.dp).clip(Corners).background(White.copy(.35f))) {
+                Box(Modifier.fillMaxWidth().height(5.dp).clip(Corners).background(palette.text.copy(.35f))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth((shown.toFloat() / duration.coerceAtLeast(1))
-                        .coerceIn(0f, 1f)).background(Mint))
+                        .coerceIn(0f, 1f)).background(palette.accent))
                 }
                 if (mode == Mode.Actions || mode == Mode.Choices) Row(
                     horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     actions.forEachIndexed { i, text ->
-                        Label(text, 15, if (i == action) Night else White, true, modifier = Modifier.clip(Corners)
-                            .background(if (i == action) Mint else Panel).padding(15.dp, 9.dp))
+                        Label(text, 15, if (i == action) palette.background else palette.text, true, modifier = Modifier.clip(Corners)
+                            .background(if (i == action) palette.accent else palette.panel).padding(15.dp, 9.dp))
                     }
                 }
             }
@@ -351,17 +351,17 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
             val state = rememberLazyListState(choice)
             LaunchedEffect(choice) { state.scrollToItem((choice - 2).coerceAtLeast(0)) }
             LazyColumn(Modifier.align(Alignment.CenterEnd).padding(end = 30.dp).width(300.dp)
-                .fillMaxHeight(.52f).background(Night.copy(.96f), Corners), state,
+                .fillMaxHeight(.52f).background(palette.background.copy(.96f), Corners), state,
                 contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 itemsIndexed(choices) { i, text ->
-                    Label(text, 16, if (i == choice) Night else White, true, modifier = Modifier.fillMaxWidth()
-                        .clip(Corners).background(if (i == choice) Mint else Panel).padding(11.dp))
+                    Label(text, 16, if (i == choice) palette.background else palette.text, true, modifier = Modifier.fillMaxWidth()
+                        .clip(Corners).background(if (i == choice) palette.accent else palette.panel).padding(11.dp))
                 }
             }
         }
         if (settings.bottomBar && mode == Mode.Hidden && duration > 0) {
             Box(Modifier.align(Alignment.BottomStart).height(3.dp)
-                .fillMaxWidth((pos.toFloat() / duration).coerceIn(0f, 1f)).background(Mint))
+                .fillMaxWidth((pos.toFloat() / duration).coerceIn(0f, 1f)).background(palette.accent))
         }
         if (settings.debug && mode != Mode.Choices) {
             val track = data?.pick(quality)
@@ -380,7 +380,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
             }
             Column(Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = bottom.dp)
                 .widthIn(max = 360.dp).background(Color.Black.copy(.72f), Corners).padding(10.dp, 6.dp)) {
-                Label("$timing   首帧 ${if (firstFrame > 0) firstFrame else "—"} ms", 11, Mint)
+                Label("$timing   首帧 ${if (firstFrame > 0) firstFrame else "—"} ms", 11, palette.accent)
                 Label("V  $videoNode", 11)
                 if (data?.audio != null) Label("A  $audioNode", 11)
                 if (track != null) Label("${qualityName(track.id)}  ${track.width}×${track.height}  ${track.bandwidth / 1000} kbps", 11)
@@ -389,7 +389,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
             }
         }
         if (error.isNotBlank()) {
-            Column(Modifier.align(Alignment.Center).background(Night.copy(.9f), Corners).padding(20.dp),
+            Column(Modifier.align(Alignment.Center).background(palette.background.copy(.9f), Corners).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 Label(error, 17, lines = 2)
                 Pill("重试") { ok() }
@@ -400,7 +400,7 @@ private enum class Mode { Hidden, Timeline, Actions, Choices }
                 recovery -> "正在尝试备用线路…"
                 else -> "正在缓冲…"
             }
-            Label(state, 17, modifier = Modifier.align(Alignment.Center).background(Night.copy(.9f), Corners).padding(20.dp))
+            Label(state, 17, modifier = Modifier.align(Alignment.Center).background(palette.background.copy(.9f), Corners).padding(20.dp))
         }
     }
 }

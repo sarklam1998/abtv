@@ -61,19 +61,19 @@ private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数",
     Row(Modifier.fillMaxWidth().padding(top = 19.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Label(listOf("热门视频", "排行榜", "搜索", "我的")[tab], 25, bold = true)
-        if (tab == 0) Label("全站热门", 14, Mint)
-        if (tab == 1 && nav.rank <= 2) Label("按热门前 50 条统计", 14, Mint)
+        if (tab == 0) Label("全站热门", 14, palette.accent)
+        if (tab == 1 && nav.rank <= 2) Label("按热门前 50 条统计", 14, palette.accent)
         if (tab == 2) {
             var editing by remember { mutableStateOf(false) }
             BasicTextField(nav.input, { nav.input = it.take(80) },
                 Modifier.weight(1f).focusRequester(input).onFocusChanged { editing = it.isFocused }
-                    .background(Panel, Corners).border(2.dp, if (editing) Mint else Panel, Corners)
+                    .background(palette.panel, Corners).border(2.dp, if (editing) palette.accent else palette.panel, Corners)
                     .padding(13.dp, 10.dp),
-                textStyle = TextStyle(color = White, fontSize = 16.sp), singleLine = true,
-                cursorBrush = SolidColor(Mint), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                textStyle = TextStyle(color = palette.text, fontSize = 16.sp), singleLine = true,
+                cursorBrush = SolidColor(palette.accent), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { submit(nav.input) }),
                 decorationBox = { field -> Box {
-                    if (nav.input.isBlank()) Label("视频关键词", 15, Soft)
+                    if (nav.input.isBlank()) Label("视频关键词", 15, palette.secondary)
                     field()
                 } })
             Pill("搜索", Modifier.focusRequester(header), true) { submit(nav.input) }
@@ -83,10 +83,10 @@ private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数",
             if (tab == 3) {
                 if (account != null) {
                     AsyncImage(account.avatar, null, Modifier.size(32.dp))
-                    Label(account.name, 15, Mint, modifier = Modifier.widthIn(max = 180.dp))
+                    Label(account.name, 15, palette.accent, modifier = Modifier.widthIn(max = 180.dp))
                     Pill("账号管理") { nav.category = 5; nav.settingIndex = 0; nav.tab = 4 }
                 } else {
-                    Label(nav.accountError.ifEmpty { "访客模式" }, 14, Soft)
+                    Label(nav.accountError.ifEmpty { "访客模式" }, 14, palette.secondary)
                     Pill("扫码登录") { nav.login = true }
                 }
             }

@@ -37,7 +37,7 @@ class MainActivity : ComponentActivity() {
         Coil.setImageLoader(ImageLoader.Builder(applicationContext).okHttpClient(api.publicClient).build())
         val library = Library(applicationContext)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Mint, background = Night)) {
+            AbtvTheme(library.options.palette()) {
                 val scope = rememberCoroutineScope()
                 val opts = library.options
                 val density = LocalDensity.current
@@ -122,14 +122,19 @@ private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Defa
         }
     }
     val options = nav.library.options
-    Box(Modifier.fillMaxSize().background(if (options.black) Brush.linearGradient(listOf(Color.Black, Color.Black))
-        else Brush.linearGradient(listOf(Color(0xff14283b), Night, Night)))) {
+    Box(Modifier.fillMaxSize().background(palette.gradient)) {
         when {
             nav.login -> Login(nav)
-            playing != null && current?.detail != null -> PlayerScreen(nav, current.detail!!, playing)
+            playing != null && current?.detail != null -> {
+                // Video overlays always sit on a black scrim, including in the light theme.
+                val overlay = if (palette.light) AppTheme.Blue else palette
+                CompositionLocalProvider(LocalPalette provides overlay) {
+                    PlayerScreen(nav, current.detail!!, playing)
+                }
+            }
             current != null -> key(current) { Details(nav, current) }
             else -> Row(Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxHeight().width(if (options.compact) 68.dp else 118.dp).background(Color(0x9907101d)).verticalScroll(rememberScrollState())
+                Column(Modifier.fillMaxHeight().width(if (options.compact) 68.dp else 118.dp).background(palette.rail).verticalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -155,7 +160,7 @@ private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Defa
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    if (!options.compact) Label(nav.account?.name ?: "访客模式", 13, Soft)
+                    if (!options.compact) Label(nav.account?.name ?: "访客模式", 13, palette.secondary)
                 }
                 LaunchedEffect(nav.rail, nav.tab) { if (nav.rail) rail.requestFocus() }
                 key(nav.tab) {

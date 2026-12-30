@@ -23,7 +23,7 @@ data class Options(val quality: Int = 80, val speed: Float = 1f, val bullets: Bo
     val mono: Boolean = false, val hideRepeats: Boolean = false,
     val startup: Int = 0, val scale: Int = 100, val compact: Boolean = false,
     val focusZoom: Boolean = true, val showViews: Boolean = true, val showAuthor: Boolean = true,
-    val black: Boolean = false, val historyLimit: Int = 150, val saveSearch: Boolean = true,
+    val black: Boolean = false, val theme: String = "", val historyLimit: Int = 150, val saveSearch: Boolean = true,
     val saveHistory: Boolean = true, val showDetails: Boolean = true
 ) {
     fun startQuality() = if (quickStart) minOf(quality, 32) else quality

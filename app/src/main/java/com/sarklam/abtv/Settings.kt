@@ -23,7 +23,7 @@ import coil.imageLoader
         val focus = remember { FocusRequester() }
         val scroll = rememberScrollState()
         val scope = rememberCoroutineScope()
-        Column(Modifier.background(Night, Corners).padding(22.dp)
+        Column(Modifier.background(palette.background, Corners).padding(22.dp)
             .onPreviewKeyEvent {
                 val dir = when (it.key) { Key.DirectionUp -> -1; Key.DirectionDown -> 1; else -> 0 }
                 if (dir != 0 && it.type == KeyEventType.KeyDown) {
@@ -31,7 +31,7 @@ import coil.imageLoader
                     true
                 } else false
             }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Label(title, 19, Mint, true, 2)
+            Label(title, 19, palette.accent, true, 2)
             Label(text, 15, lines = Int.MAX_VALUE, modifier = Modifier.weight(1f, fill = false).verticalScroll(scroll))
             Pill("关闭", Modifier.focusRequester(focus), click = close)
         }
@@ -56,6 +56,7 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
     val scope = rememberCoroutineScope()
     var cache by remember { mutableStateOf("—") }
     var confirm by remember(group) { mutableStateOf("") }
+    var pickingTheme by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
     var codecs by remember { mutableStateOf<String?>(null) }
     var move by remember { mutableIntStateOf(0) }
@@ -104,7 +105,7 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
         )
         2 -> listOf(
             Setting("启动栏目", listOf("首页", "排行", "搜索", "我的")[o.startup]) { update(o.copy(startup = (o.startup + 1) % 4)) },
-            Setting("背景", if (o.black) "纯黑" else "深蓝渐变") { update(o.copy(black = !o.black)) },
+            Setting("界面主题", o.palette().title) { pickingTheme = true },
             Setting("界面缩放", "${o.scale}%") { update(o.copy(scale = listOf(80, 90, 100, 110).next(o.scale))) },
             Setting("卡片布局", "${o.columns} 列") { update(o.copy(columns = listOf(3, 4, 5, 6).next(o.columns))) },
             Setting("精简侧栏", o.compact.switch()) { update(o.copy(compact = !o.compact)) },
@@ -201,6 +202,10 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
             }
         }
     }
+    if (pickingTheme) ThemePicker(o.palette(), { pickingTheme = false }) {
+        update(o.copy(theme = it.name, black = false))
+        pickingTheme = false
+    }
     codecs?.let { InfoDialog("设备信息", it) { codecs = null } }
     if (about) InfoDialog("ABTV   v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", """
         非官方哔哩哔哩电视客户端，与平台无隶属关系。视频与弹幕归相应权利人所有。
@@ -255,12 +260,12 @@ private fun qrBitmap(url: String): ImageBitmap {
     }
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(44.dp, Alignment.CenterHorizontally)) {
-        Box(Modifier.size(260.dp).background(Panel, Corners), contentAlignment = Alignment.Center) {
-            image?.let { Image(it, "登录二维码", Modifier.fillMaxSize()) } ?: Label("ABTV", 32, Mint, true)
+        Box(Modifier.size(260.dp).background(palette.panel, Corners), contentAlignment = Alignment.Center) {
+            image?.let { Image(it, "登录二维码", Modifier.fillMaxSize()) } ?: Label("ABTV", 32, palette.accent, true)
         }
         Column(Modifier.width(335.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Label("扫码登录", 28, bold = true)
-            Label(message, 16, Mint, true, 3)
+            Label(message, 16, palette.accent, true, 3)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Pill("刷新二维码", Modifier.focusRequester(focus)) { generation++ }
                 Pill("返回") { nav.login = false }

@@ -3,7 +3,7 @@
   <h1>ABTV</h1>
   <p>为遥控器和触摸操作设计的非官方哔哩哔哩客户端，在电视、手机和平板上横屏看视频。</p>
   <p>
-    <a href="https://github.com/sarklam1998/abtv/releases"><img alt="版本 v0.0.6" src="https://img.shields.io/badge/version-v0.0.6-FB7299"></a>
+    <a href="https://github.com/sarklam1998/abtv/releases"><img alt="版本 v0.0.5" src="https://img.shields.io/badge/version-v0.0.5-FB7299"></a>
     <a href="LICENSE"><img alt="MIT 许可证" src="https://img.shields.io/badge/license-MIT-3776AB"></a>
     <img alt="Android 9 及以上" src="https://img.shields.io/badge/Android-9%2B-238664">
     <img alt="arm64-v8a 与 armeabi-v7a" src="https://img.shields.io/badge/ABI-arm64--v8a%20%7C%20armeabi--v7a-52657A">
@@ -30,8 +30,8 @@
 
 | 设备系统 | 安装包 |
 | --- | --- |
-| 64 位 ARM | `abtv-0.0.6-arm64-v8a.apk` |
-| 32 位 ARM，包括运行 32 位系统的部分电视盒子 | `abtv-0.0.6-armeabi-v7a.apk` |
+| 64 位 ARM | `abtv-0.0.5-arm64-v8a.apk` |
+| 32 位 ARM，包括运行 32 位系统的部分电视盒子 | `abtv-0.0.5-armeabi-v7a.apk` |
 
 在设备上打开 APK，按系统提示允许当前来源安装。电视可用 U 盘转存后从文件管理器打开。安装后可在 **设置 → 设备与关于 → 检查更新** 获取新版。
 

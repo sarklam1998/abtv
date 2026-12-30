@@ -15,7 +15,9 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/>
         </provider>
-        <activity android:name=".MainActivity" android:screenOrientation="landscape"
+        <!-- Some TV launchers read ActivityInfo directly without falling back to ApplicationInfo. -->
+        <activity android:banner="@drawable/banner" android:icon="@mipmap/ic_launcher"
+            android:label="ABTV" android:name=".MainActivity" android:screenOrientation="landscape"
             android:resizeableActivity="false"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:windowSoftInputMode="adjustResize" android:exported="true">

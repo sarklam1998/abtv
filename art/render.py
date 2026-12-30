@@ -36,16 +36,22 @@ d = ImageDraw.Draw(banner)
 for y in range(1080):
     t=y/1080
     d.line((0,y,1920,y),fill=(int(255-16*t),int(139-70*t),int(169-43*t)))
-for x,y,r in [(-40,1100,566),(1930,0,488)]:
+for x,y,r in [(-90,1150,300),(2010,-70,300)]:
     for i in range(5):
         a=r+i*49
         d.ellipse((x-a,y-a,x+a,y+a),outline='#ff9bb7',width=9)
-m=scaled(logo,540)
-banner.paste(m,(211,260),m)
-d.text((798,513),'ABTV',font=ImageFont.truetype(font,320),anchor='lm',fill='white')
+m=scaled(logo,564)
+banner.paste(m,(173,248),m)
+title = ImageFont.truetype(font, 326)
+left, top, right, bottom = d.textbbox((0, 0), 'ABTV', font=title)
+d.text((804-left, 508-(top+bottom)//2), 'ABTV', font=title, fill='white')
 banner.save(root/'banner.png')
-banner.resize((320,180),Image.Resampling.LANCZOS).save(res/'drawable-xhdpi/banner.png')
 for density,px in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+    # 160 x 90 dp, including Android TV's 320 x 180 px xhdpi asset.
+    drawables = res / ('drawable-' + density)
+    drawables.mkdir(exist_ok=True)
+    size = (px * 10 // 3, px * 15 // 8)
+    banner.resize(size, Image.Resampling.LANCZOS).save(drawables/'banner.png')
     path=res/('mipmap-'+density)
     path.mkdir(exist_ok=True)
     legacy=icon.copy()

@@ -57,7 +57,9 @@ Release 构建输出未签名双包到 `app/build/outputs/apk/release/`。签名
 
 `build.number` 记录 Android versionCode，设置页以“版本名 (构建编号)”展示。使用标准 assembleDebug、assembleRelease 或 build 任务时，每次 Gradle 调用分配一个编号，双 ABI 一致。计数在配置时预留，失败可跳号，测试及依赖准备不单独占号。保留此文件并提交，跨机器重建时应把已发布的最新编号传给 `ABTV_PREVIOUS_BUILD` 作为下限。升级关系以相同证书和更高 versionCode 为准。
 
-[Android Release 工作流](../.github/workflows/release.yml) 仅在推送匹配 `v*` 的标签时运行。普通分支推送、PR 和手动操作均不会触发。标签必须与 `VERSION` 对应，例如 `v0.0.5`。发布前更新 CHANGELOG、核对 `python3 scripts/notes.py` 和版本号，确认提交后创建版本标签。仅在获准发布时推送标签。
+[Android Release 工作流](../.github/workflows/release.yml) 仅在推送匹配 `v*` 的标签时运行。普通分支推送、PR 和手动操作均不会触发。标签必须与 `VERSION` 对应，例如 `v0.0.6`。发布前更新 CHANGELOG、核对 `python3 scripts/notes.py` 和版本号，确认提交后创建版本标签。仅在获准发布时推送标签。
+
+工作流直接检查 `ubuntu-latest` 的预装 Android SDK。缺少组件时仅通过 `sdkmanager` 补装 `platforms;android-35` 或 `build-tools;35.0.0`。不要安装已下架的 `tools` 包。
 
 工作流运行单测及 Release Lint，构建、签名并验证两种 ABI，在 GitHub Release 附带 arm64-v8a 和 armeabi-v7a APK、SHA256SUMS 与 build.number。CI 结合仓库计数与上一份 Release 的编号分配新的 versionCode，因此重新构建的包可能与本地交付包编号不同。已存在的 Release 不会被覆盖。
 

@@ -15,15 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: Validate tag and reserve the next build number
         env:
           GH_TOKEN: ${{ github.token }}
@@ -50,7 +49,34 @@ jobs:
             fi
           done < "$RUNNER_TEMP/tags"
           echo "ABTV_PREVIOUS_BUILD=$((previous + GITHUB_RUN_ATTEMPT - 1))" >> "$GITHUB_ENV"
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Verify Android SDK 35 and install missing packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:?Expected the Android SDK on ubuntu-latest}"
+          platform="$sdk/platforms/android-35/android.jar"
+          tools="$sdk/build-tools/35.0.0"
+          have_tools() {
+            [[ -x "$tools/aapt2" && -x "$tools/apksigner" && -x "$tools/zipalign" ]]
+          }
+
+          missing=()
+          [[ -s "$platform" ]] || missing+=('platforms;android-35')
+          have_tools || missing+=('build-tools;35.0.0')
+          if (( ${#missing[@]} )); then
+            manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+            if [[ ! -x "$manager" ]]; then
+              manager=$(command -v sdkmanager) || { echo "::error::sdkmanager not found"; exit 1; }
+            fi
+            # Keep sdkmanager's exit status under pipefail when it closes stdin.
+            "$manager" --sdk_root="$sdk" --licenses < <(yes) >/dev/null
+            "$manager" --sdk_root="$sdk" --install "${missing[@]}"
+          fi
+          if [[ ! -s "$platform" ]] || ! have_tools; then
+            echo "::error::Incomplete Android SDK 35 or Build Tools 35.0.0"
+            exit 1
+          fi
+          "$tools/apksigner" version
       - name: Test and package both ABIs
         env:
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}

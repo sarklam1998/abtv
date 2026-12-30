@@ -129,6 +129,20 @@ class Api(val session: ApiSession, private val playable: (Track) -> Boolean) {
         timed((received - start) / 1_000_000, (System.nanoTime() - received) / 1_000_000)
         tracks
     }
+    // Third-party lookup is optional and never shares Bilibili login state.
+    private val segmentClient = OkHttpClient.Builder().callTimeout(5, TimeUnit.SECONDS)
+        .followRedirects(false).cookieJar(CookieJar.NO_COOKIES).build()
+
+    suspend fun segments(bvid: String, cid: Long, categories: Set<String>) = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(Endpoint.segments(bvid)).header("Accept", "application/json").build()
+        segmentClient.newCall(request).execute().use { response ->
+            if (response.code != 200) return@use emptyList<SkipSegment>()
+            val body = response.body ?: return@use emptyList<SkipSegment>()
+            if (body.source().request(2_097_153)) return@use emptyList<SkipSegment>()
+            parseSegments(body.string(), bvid, cid, categories)
+        }
+    }
+
     suspend fun bullets(cid: Long) = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(Endpoint.comments(cid)).build()
         val bytes = publicClient.newCall(req).execute().use {

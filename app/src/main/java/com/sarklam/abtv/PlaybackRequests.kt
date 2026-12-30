@@ -21,8 +21,8 @@ class PlaybackRequests(private val api: Api, private val scope: CoroutineScope) 
     }
 
     // Only prefetch signed metadata for the current part. Never fetch media or write URLs to disk.
-    fun preload(id: String, cid: Long, options: Options) {
-        val key = Request(id, cid, options.startQuality(), options.codec, options.audioLow)
+    fun preload(id: String, cid: Long, options: Options, quality: Int) {
+        val key = Request(id, cid, quality, options.codec, options.audioLow)
         clear()
         pending = Pending(key, SystemClock.elapsedRealtime(), scope.async { attempt { fetch(key) } })
     }

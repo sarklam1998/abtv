@@ -122,7 +122,8 @@ private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Defa
         }
     }
     val options = nav.library.options
-    Box(Modifier.fillMaxSize().background(palette.gradient)) {
+    val narrow = windowWidth() < 640
+    Box(Modifier.fillMaxSize().background(palette.gradient).displayCutoutPadding()) {
         when {
             nav.login -> Login(nav)
             playing != null && current?.detail != null -> {
@@ -133,8 +134,23 @@ private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Defa
                 }
             }
             current != null -> key(current) { Details(nav, current) }
-            else -> Row(Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxHeight().width(if (options.compact) 68.dp else 118.dp).background(palette.rail).verticalScroll(rememberScrollState())
+            else -> AdaptivePair(narrow, Modifier.fillMaxSize(), 0) { body ->
+                if (narrow) {
+                    Row(Modifier.fillMaxWidth().background(palette.rail).padding(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        tabs.forEachIndexed { i, (name, icon) ->
+                            val active = nav.tab == i
+                            Target({ nav.tab = i; nav.rail = false }, Modifier.weight(1f)
+                                .then(if (active) Modifier.focusRequester(rail) else Modifier),
+                                active, onFocus = { nav.rail = true }) { tint ->
+                                Column(Modifier.padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(icon, name, Modifier.size(18.dp), tint)
+                                    Label(name, 12, tint, true)
+                                }
+                            }
+                        }
+                    }
+                } else Column(Modifier.fillMaxHeight().width(if (options.compact) 68.dp else 118.dp).background(palette.rail).verticalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -164,7 +180,7 @@ private val tabs = listOf("首页" to Icons.Default.Home, "排行" to Icons.Defa
                 }
                 LaunchedEffect(nav.rail, nav.tab) { if (nav.rail) rail.requestFocus() }
                 key(nav.tab) {
-                    Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 22.dp)
+                    Column(body.fillMaxHeight().padding(horizontal = if (narrow) 10.dp else 22.dp)
                         .onFocusChanged { if (it.hasFocus) nav.rail = false }.focusGroup()) {
                         if (nav.tab == 4) Settings(nav) else Browse(nav, rail)
                     }

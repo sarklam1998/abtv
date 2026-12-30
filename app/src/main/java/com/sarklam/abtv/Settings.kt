@@ -47,8 +47,10 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
 @OptIn(coil.annotation.ExperimentalCoilApi::class)
 @Composable fun ColumnScope.Settings(nav: Navigator) {
     val o = nav.library.options
-    val groups = listOf("播放", "弹幕", "界面", "网络", "存储", "账号", "设备与关于")
+    val groups = listOf("播放", "弹幕", "界面", "网络", "存储", "账号", "设备与关于", "空降助手")
     val group = nav.category
+    val narrow = windowWidth() < 640
+    var editingWords by remember { mutableStateOf(false) }
     val categoryFocus = remember { FocusRequester() }
     val focus = remember { FocusRequester() }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -78,6 +80,9 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
     val rows = when (group) {
         0 -> listOf(
             Setting("默认清晰度", qualityName(o.quality)) { update(o.copy(quality = qualities.keys.toList().next(o.quality))) },
+            Setting("移动网络清晰度", if (o.cellularQuality == 0) "跟随默认" else qualityName(o.cellularQuality)) {
+                update(o.copy(cellularQuality = (listOf(0) + qualities.keys).next(o.cellularQuality)))
+            },
             Setting("优先视频编码", mapOf("avc" to "AVC", "hev" to "HEVC", "av01" to "AV1").getValue(o.codec)) {
                 update(o.copy(codec = listOf("avc", "hev", "av01").next(o.codec)))
             },
@@ -101,6 +106,8 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
             Setting("显示区域", "${o.bulletRows} 行") { update(o.copy(bulletRows = listOf(1, 3, 5, 7).next(o.bulletRows))) },
             Setting("滚动时长", "${o.bulletSeconds} 秒") { update(o.copy(bulletSeconds = listOf(5, 8, 10, 12).next(o.bulletSeconds))) },
             Setting("统一白色", o.mono.switch()) { update(o.copy(mono = !o.mono)) },
+            Setting("屏蔽彩色弹幕", o.blockColor.switch()) { update(o.copy(blockColor = !o.blockColor)) },
+            Setting("弹幕屏蔽词", if (o.blockedWords.isBlank()) "未设置" else "已设置") { editingWords = true },
             Setting("过滤重复内容", o.hideRepeats.switch()) { update(o.copy(hideRepeats = !o.hideRepeats)) }
         )
         2 -> listOf(
@@ -138,6 +145,15 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
         )
         5 -> listOf(if (name == null) Setting("访客模式", "扫码登录") { nav.login = true }
             else destructive(name, "退出登录") { nav.logout() })
+        7 -> listOf(
+            Setting("空降助手", listOf("关闭", "提示跳过", "自动跳过")[o.skipMode]) {
+                update(o.copy(skipMode = (o.skipMode + 1) % 3))
+            }
+        ) + skipCategories.map { (id, title) ->
+            Setting(title, (id in o.skipTypes).switch()) {
+                update(o.copy(skipTypes = if (id in o.skipTypes) o.skipTypes - id else o.skipTypes + id))
+            }
+        }
         else -> listOf(
             Setting("设备与系统", android.os.Build.MODEL) {
                 val m = context.resources.displayMetrics
@@ -160,9 +176,15 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
         )
     }
     Label("设置   /   ${groups[group]}", 23, bold = true, modifier = Modifier.padding(vertical = 16.dp))
-    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    AdaptivePair(narrow, Modifier.weight(1f).fillMaxWidth(), if (narrow) 6 else 14) { body ->
         val categories = rememberLazyListState(group)
-        LazyColumn(Modifier.width(126.dp), state = categories, contentPadding = PaddingValues(5.dp),
+        if (narrow) LazyRow(state = categories, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(groups) { i, title ->
+                Pill(title, if (i == group) Modifier.focusRequester(categoryFocus) else Modifier, i == group) {
+                    nav.category = i; nav.settingIndex = 0; move++
+                }
+            }
+        } else LazyColumn(Modifier.width(126.dp), state = categories, contentPadding = PaddingValues(5.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)) {
             itemsIndexed(groups) { i, title ->
                 fun enter() { nav.category = i; nav.settingIndex = 0; move++ }
@@ -175,7 +197,7 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
         }
         key(group) {
             val list = rememberLazyListState(nav.settingIndex)
-            LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(10.dp, 5.dp, 10.dp, 25.dp),
+            LazyColumn(body, state = list, contentPadding = PaddingValues(10.dp, 5.dp, 10.dp, 25.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 itemsIndexed(rows) { i, row ->
                     Target(row.action, Modifier.fillMaxWidth()
@@ -198,6 +220,23 @@ fun Boolean.switch() = if (this) "开启" else "关闭"
                     list.scrollToItem(nav.settingIndex)
                     withFrameNanos { }
                     runCatching { focus.requestFocus() }
+                }
+            }
+        }
+    }
+    if (editingWords) {
+        var input by remember { mutableStateOf(o.blockedWords) }
+        Dialog(onDismissRequest = { editingWords = false }) {
+            Column(Modifier.background(palette.background, Corners).padding(18.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Label("弹幕屏蔽词", 19, bold = true)
+                androidx.compose.foundation.text.BasicTextField(input, { input = it.take(512) },
+                    Modifier.fillMaxWidth().heightIn(min = 90.dp).background(palette.panel, Corners).padding(12.dp),
+                    textStyle = androidx.compose.ui.text.TextStyle(color = palette.text),
+                    cursorBrush = SolidColor(palette.accent), maxLines = 5)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Pill("保存") { update(o.copy(blockedWords = input.trim())); editingWords = false }
+                    Pill("取消") { editingWords = false }
                 }
             }
         }
@@ -258,12 +297,13 @@ private fun qrBitmap(url: String): ImageBitmap {
             throw ApiError("二维码已过期")
         }.onFailure { image = null; message = it.display() }
     }
-    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(44.dp, Alignment.CenterHorizontally)) {
+    val narrow = windowWidth() < 680
+    AdaptivePair(narrow, Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        if (narrow) 20 else 44, weighted = false) { body ->
         Box(Modifier.size(260.dp).background(palette.panel, Corners), contentAlignment = Alignment.Center) {
             image?.let { Image(it, "登录二维码", Modifier.fillMaxSize()) } ?: Label("ABTV", 32, palette.accent, true)
         }
-        Column(Modifier.width(335.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(body, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Label("扫码登录", 28, bold = true)
             Label(message, 16, palette.accent, true, 3)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

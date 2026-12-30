@@ -34,7 +34,8 @@ private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数",
     val favorites = tab == 3 && nav.mine == 2
     var folders by remember { mutableStateOf<List<Folder>>(emptyList()) }
     var confirm by remember { mutableStateOf(false) }
-    val columns = library.options.columns
+    val narrow = windowWidth() < 640
+    val columns = gridColumns(windowWidth(), library.options.columns)
     fun submit(text: String) {
         val query = text.trim()
         if (query.isEmpty()) {
@@ -60,9 +61,9 @@ private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数",
     }
     Row(Modifier.fillMaxWidth().padding(top = 19.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Label(listOf("热门视频", "排行榜", "搜索", "我的")[tab], 25, bold = true)
+        if (!narrow || tab == 0) Label(listOf("热门视频", "排行榜", "搜索", "我的")[tab], 25, bold = true)
         if (tab == 0) Label("全站热门", 14, palette.accent)
-        if (tab == 1 && nav.rank <= 2) Label("按热门前 50 条统计", 14, palette.accent)
+        if (!narrow && tab == 1 && nav.rank <= 2) Label("按热门前 50 条统计", 14, palette.accent)
         if (tab == 2) {
             var editing by remember { mutableStateOf(false) }
             BasicTextField(nav.input, { nav.input = it.take(80) },
@@ -83,10 +84,10 @@ private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数",
             if (tab == 3) {
                 if (account != null) {
                     AsyncImage(account.avatar, null, Modifier.size(32.dp))
-                    Label(account.name, 15, palette.accent, modifier = Modifier.widthIn(max = 180.dp))
+                    if (!narrow) Label(account.name, 15, palette.accent, modifier = Modifier.widthIn(max = 180.dp))
                     Pill("账号管理") { nav.category = 5; nav.settingIndex = 0; nav.tab = 4 }
                 } else {
-                    Label(nav.accountError.ifEmpty { "访客模式" }, 14, palette.secondary)
+                    if (!narrow) Label(nav.accountError.ifEmpty { "访客模式" }, 14, palette.secondary)
                     Pill("扫码登录") { nav.login = true }
                 }
             }
@@ -113,7 +114,7 @@ private val ranks = listOf(0 to "播放量", 1 to "点赞数", 2 to "投币数",
             }
         }
         3 -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val names = if (account == null) listOf("本地历史") else listOf("本地历史", "最近观看", "收藏夹")
                 names.forEachIndexed { i, name ->
                     Pill(name, if (i == nav.mine) Modifier.focusRequester(header) else Modifier, i == nav.mine) {

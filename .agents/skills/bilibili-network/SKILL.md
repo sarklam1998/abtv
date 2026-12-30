@@ -43,3 +43,7 @@ PlaybackRequests.kt 用 bvid、cid、目标画质、编码偏好和音频模式�
 2. 在 Endpoint 和 Api 收敛变更，更新对应解析器和 `scripts/check_api.py`。保留旧字段兼容和匿名路径，给修改增加合成数据测试。
 3. 执行 `./gradlew :network:test :app:testDebugUnitTest`。优先用离线样例核对请求参数、签名、解析与失败重试，本地验收无需联网或启动设备。
 4. 把新快照、变更和验证情况写进本文件或更新日志。不要向 Sentry 传入原始请求或异常文本。
+
+## 空降助手
+
+对照 BilibiliSponsorBlock/plugin c027e79 的 src/requests/background/segmentRequest.ts、src/utils/hash.ts、config.json.example 及官方节点列表。Endpoint.segments 以 BV 号一次 SHA-256 的前四位十六进制字符请求 GET https://bsb.prts.cc/api/skipSegments/{prefix}。独立无 Cookie 客户端，关闭时不请求。Sponsor.kt 过滤同桶其他 BV、不同 CID、未选类别、非 skip 动作、重复和无效时间。接口失败不影响播放。更新时跑 SponsorTest，并用公开样本比对实际响应。bdFun 9520bd8 只用于参考本地片段交互、弹幕过滤、移动画质与手势，B 站主接口继续对照 PiliBTRTV。

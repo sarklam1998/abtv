@@ -22,6 +22,11 @@ internal enum class Endpoint(val url: String, val signed: Boolean = false) {
     History(API + "web-interface/history/cursor");
 
     companion object {
+        fun segments(bvid: String): String {
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(bvid.toByteArray())
+            val bucket = "%02x%02x".format(digest[0], digest[1])
+            return "https://bsb.prts.cc/api/skipSegments/$bucket"
+        }
         fun comments(cid: Long) = "https://comment.bilibili.com/$cid.xml"
     }
 }

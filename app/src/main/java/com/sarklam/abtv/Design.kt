@@ -58,7 +58,7 @@ val Corners = RoundedCornerShape(10.dp)
 
 @Composable fun Pill(title: String, modifier: Modifier = Modifier, selected: Boolean = false,
                      onFocus: () -> Unit = {}, click: () -> Unit) {
-    Target(click, modifier, selected, onFocus = onFocus) { color ->
+    Target(click, modifier.heightIn(min = 44.dp), selected, onFocus = onFocus) { color ->
         Label(title, 15, color, true, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
     }
 }
@@ -115,4 +115,29 @@ val Corners = RoundedCornerShape(10.dp)
     key(url, pass) {
         AsyncImage(url, title, modifier, contentScale = ContentScale.Crop, onError = { failed = true })
     }
+}
+
+@Composable fun windowWidth() = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp *
+    100 / LocalOptions.current.scale
+
+fun gridColumns(width: Int, desired: Int) = minOf(desired, when {
+    width < 300 -> 1
+    width < 560 -> 2
+    width < 820 -> 3
+    else -> desired
+})
+
+@Composable fun AdaptivePair(stacked: Boolean, modifier: Modifier, gap: Int,
+    weighted: Boolean = true, content: @Composable (Modifier) -> Unit) {
+    if (stacked) Column(modifier, verticalArrangement = Arrangement.spacedBy(gap.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        content(if (weighted) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth())
+    } else Row(modifier, horizontalArrangement = Arrangement.spacedBy(gap.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically) { content(Modifier.weight(1f)) }
+}
+
+fun android.content.Context.cellular(): Boolean {
+    val service = getSystemService(android.net.ConnectivityManager::class.java)
+    return service.getNetworkCapabilities(service.activeNetwork)
+        ?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true
 }

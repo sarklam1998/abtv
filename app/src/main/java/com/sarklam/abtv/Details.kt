@@ -47,8 +47,12 @@ import androidx.compose.ui.semantics.*
         LaunchedEffect(part) { nav.playing = part }
         return
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val width = windowWidth()
+    val stack = width < 760 || androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+        android.content.res.Configuration.ORIENTATION_PORTRAIT
     LaunchedEffect(detail, part) {
-        if (prefs.preload) nav.playback.preload(video.id, detail.parts[part].cid, prefs)
+        if (prefs.preload) nav.playback.preload(video.id, detail.parts[part].cid, prefs, prefs.startQuality(context.cellular()))
     }
     val target = remember { entry.focus }
     val focus = remember { FocusRequester() }
@@ -62,22 +66,27 @@ import androidx.compose.ui.semantics.*
             intro.requestFocus()
         }
     }
-    LazyVerticalGrid(GridCells.Fixed(nav.library.options.columns), state = entry.grid,
-        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(34.dp, 24.dp),
+    LazyVerticalGrid(GridCells.Fixed(gridColumns(width, prefs.columns)), state = entry.grid,
+        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(if (stack) 14.dp else 34.dp, 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Cover(video.image, video.title, Modifier.fillMaxWidth(.43f).aspectRatio(16f/9)
+            AdaptivePair(stack, Modifier.fillMaxWidth(), if (stack) 12 else 24, weighted = false) { body ->
+                Cover(video.image, video.title, Modifier.fillMaxWidth(if (stack) 1f else .43f).aspectRatio(16f/9)
                     .clip(Corners).background(palette.panel).pointerInput(part) {
                         detectTapGestures { nav.playing = part }
                     })
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Label(video.title, 23, bold = true, lines = 2)
+                Column(body, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)) {
+                            Label("‹ 返回", 15, palette.accent, true, modifier = Modifier.focusProperties { canFocus = false }
+                                .clickable { nav.playback.clear(); nav.stack.remove(entry) }.padding(10.dp))
+                        }
+                        Label(video.title, 23, bold = true, lines = 2, modifier = Modifier.weight(1f))
+                    }
                     Label("UP  ·  ${video.creator}", 16, palette.accent, true)
                     Label("${count(video.views)} 播放    ${count(detail.likes)} 赞    ${count(detail.coins)} 投币    ${count(detail.comments)} 弹幕", 14, palette.secondary)
                     Label(detail.desc.ifBlank { "暂无简介" }, 14, palette.secondary, lines = 2)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val resume = history?.resume ?: 0
                         DetailButton(if (resume > 0) "▷  续播 P${part+1}  ${clock(resume/1000)}" else "▷  立即播放",
                             Modifier.focusRequester(intro).initial("play"), true, { entry.focus = "play" }) {

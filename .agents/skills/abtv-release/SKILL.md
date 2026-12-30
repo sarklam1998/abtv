@@ -1,45 +1,94 @@
 ---
 name: abtv-release
-description: 为 abtv 准备版本、构建编号、更新日志、双 ABI Android 签名包和 v* 标签发布，核对 GitHub Release、证书、Sentry 与发版后检查。
+description: 发布 ABTV 新版本时使用。升级版本、编写中文日志、测试和签名双 ABI APK、创建 v* 标签、核查 GitHub Actions 产物、交接 bundle 及验证覆盖安装。
 ---
 
-# abtv 发版
+# ABTV 发版
 
-## 版本与编号
+在项目根目录操作。先查看 VERSION、build.number、CHANGELOG.md、README.md、gradle/version.gradle 和 .github/workflows/release.yml。常规仓库使用 git。本机若存在 .local-git 且原 .git 只读，将下文所有 git 命令替换成 scripts/local-git。由监督方恢复和推送时，只提交本地代码、创建本地标签并交接 bundle。
 
-- 首版 `0.0.1` 对应标签 `v0.0.1`。`VERSION` 中每段一位，十进制逢 9 进 1。`0.0.9 → 0.1.0`，`0.9.9 → 1.0.0`。到 `9.9.9` 停止自动进位，需重新确定规则。
-- `python3 scripts/version.py next` 预览，发下一版时只执行一次 `python3 scripts/version.py bump`。核查 VERSION、README 和 CHANGELOG，重打同版本不 bump。
-- `build.number` 是已分配的 versionCode。APK 构建每次调用递增一次，两种 ABI 共享编号。配置阶段预留，失败可跳号，禁止回退。测试和依赖准备不占号。保留最终计数并随版本提交。跨机器构建前用已发布 build.number 设 `ABTV_PREVIOUS_BUILD` 下限。
+## 版本
 
-## 更新日志
+- versionName 取自 VERSION，格式为单个十进制数字组成的 x.y.z。按主版本、次版本、补丁版本理解发布影响，中文日志标注兼容性。项目按每轮交付顺序递增，固定进位规则优先于常规 SemVer 自由跳号。首版 0.0.1，下一版 0.0.2。0.0.9 → 0.1.0，0.9.9 → 1.0.0，9.9.9 后先重新确定规则。
+- 每轮新交付执行一次 `python3 scripts/version.py next` 预览，再用 `python3 scripts/version.py bump` 更新 VERSION 和 README。已为本轮递增后重试构建时不要再次 bump。检查文档链接、APK 文件名和更新日志。标签必须精确等于 v 加 versionName，如 v0.0.2。
+- build.number 记录 versionCode。每次标准 APK 构建调用预留一个新号，两种 ABI 共享，失败允许跳号，测试和 Lint 不占号。不得回退。跨机器时把上一 Release 附件 build.number 作为环境变量 ABTV_PREVIOUS_BUILD 的下限。CI 再构建会分配新号，发布验收以附件编号为准。
 
-用 `git describe --tags --abbrev=0 --match 'v*' HEAD` 找上一标签，运行 `git log --no-merges --format='%s' <上一标签>..HEAD`。首版直接列出 HEAD 历史。按用户可见变化整理，移除内部信息、敏感内容和无关提交。在 CHANGELOG.md 顶部增加唯一章节，例如
+## 中文更新日志
+
+用 `git describe --tags --abbrev=0 --match 'v*' HEAD` 找前一版。执行 `git log --no-merges --format='%s' 上一标签..HEAD` 和 `git diff --stat 上一标签`，再看未提交修改。没有旧标签时查看上一交付提交或首版全部记录。合并同一功能的重复提交，按新增、修复、优化分类。写用户能看到的变化、入口、默认值与影响，移除空分类、内部名称、敏感内容和未经验证的承诺。
+
+在 CHANGELOG.md 顶部添加唯一版本章节。模板如下。
 
 ```markdown
-## v0.0.1
+## vX.Y.Z
 
 ### 新增
-- 写明新增功能及入口。
+- 功能、位置及默认值。
 
-### 改进
-- 描述修正的问题和使用影响。
+### 修复
+- 原先什么场景会遇到什么问题，现在怎样。
+
+### 优化
+- 哪一步更方便，有何限制。
 
 ### 安装与限制
-写明最低系统、ABI 选择、升级兼容性和未覆盖的验证。
+最低系统、架构选择、覆盖升级和未验证项。
 ```
 
-使用 `python3 scripts/notes.py` 检查本版说明，与构建版本不匹配时停止发版。
+示例
 
-## 构建与发布
+```markdown
+## v0.0.2
 
-1. `./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease`。本机低内存时可用 `scripts/build-cached.sh`。最低 Android 9（API 28）。本地只做静态验收，设备测试由监督方安排。Release 只保留 arm64-v8a 和 armeabi-v7a。
-2. 本机执行 `scripts/sign.sh /home/hatch/workspace/abtv-signing`，复用现有证书。保持签名材料在仓库外，说明文件和密钥库权限 600。不要在命令行参数、日志、缓存归档或提交中泄露密码。GitHub Actions 签名步骤从 Secrets 读取  KEYSTORE_BASE64（PKCS12 单行编码）、KEYSTORE_PASSWORD、KEY_ALIAS、KEY_PASSWORD。缺少密钥或指纹不符时停止，禁止自动换证。
-3. Sentry 组织 sarklam，项目 abtv。SENTRY_DSN 通过 GitHub Secret 或本机工程外文件注入。空值关闭上报，正式发版检查注入状态，勿打印值。禁传 Cookie、账号、请求 URL、截图、二维码和异常消息。
-4. 运行 `scripts/verify.sh`，比对 aapt2 的版本、包名、双入口和单一 ABI，核对 zipalign、apksigner、两包证书和 SHA256SUMS。对比上版包名、签名证书和 versionCode，确认满足覆盖升级条件。
-5. 确定发布提交后用 `python3 scripts/version.py check-tag "v$(cat VERSION)"` 核对。授权发布时创建同名 Git 标签，仅推送该标签。当前工作区由监督方负责恢复与推送，遵守移交安排。只有推送 v* 标签会触发 .github/workflows/release.yml，普通分支推送、PR 与手动触发均未启用。工作流核对 VERSION 和标签，读取上一 Release 编号，执行单测、Lint、双 ABI 构建和验签，再发布两份 APK、SHA256SUMS 和 build.number。不覆盖已有 Release，不移动已发布标签。
+### 新增
+- 在设置中开启空降助手，可提示或自动跳过社区标记的广告。默认关闭。
 
-## 发版后
+### 修复
+- 解除横屏锁定，平板竖屏也能浏览视频。
 
-在 GitHub 比对标签目标、更新说明和附件。下载两份 APK、SHA256SUMS、build.number 至干净目录，运行 `sha256sum -c SHA256SUMS`，重新核对目标系统、架构、编号、证书。确认 Sentry 版本归属及隐私过滤。记录未覆盖项。
+### 优化
+- 播放时横滑可预览位置，松手后再跳转。
+```
 
-将来实现应用内更新时，按系统 ABI 选包，以 versionCode 判新旧，校验包名、签名连续性、可靠来源和完整性。考虑分批、失败重试、降级保护与 Android 安装授权。当前版本不加入更新客户端。
+## 签名配置
+
+在 GitHub 仓库 Settings → Secrets and variables → Actions → New repository secret 中配置。仅填入仓库 Secret，禁止放进源码、日志或构建附件。
+
+| 名称 | 内容 |
+| --- | --- |
+| KEYSTORE_BASE64 | 已有 PKCS12 签名库的单行 Base64 |
+| KEYSTORE_PASSWORD | 密钥库密码 |
+| KEY_ALIAS | 原签名别名 |
+| KEY_PASSWORD | 别名对应的私钥密码 |
+| SENTRY_DSN | Sentry 组织 sarklam、项目 abtv 的 DSN |
+
+本机签名目录 /home/hatch/workspace/abtv-signing 位于工程外。密钥库和说明文件权限 600。缺失或证书不符时停止签发，禁止更换证书。Sentry 为空时关闭上报，正式发版核对注入状态，禁止输出值。
+
+## 发布清单
+
+1. 确认上版提交、标签及编号，按上述规则升级并写日志。运行 `python3 scripts/notes.py`，确认只输出本版中文内容。
+2. 执行 `./gradlew --no-daemon --max-workers=2 :network:test :app:testDebugUnitTest :app:lintRelease :app:assembleRelease`。本机离线可用 scripts/build-cached.sh。
+3. 执行 `scripts/sign.sh /home/hatch/workspace/abtv-signing`。该命令调用 scripts/verify.sh，检查版本、ABI、入口、zipalign、apksigner、证书，并写 SHA256SUMS 和 build.number。更新 releases/verification.txt，记录测试结果和未覆盖项。
+4. 检查 git status，逐项暂存实现、文档、VERSION 和 build.number。运行 `git diff --cached --check`，提交并确认工作区干净。核对标签未被占用，禁止覆盖已发布标签。
+5. 在提交上创建标签，交接时包含标签引用。
+
+```bash
+tag="v$(cat VERSION)"
+python3 scripts/version.py check-tag "$tag"
+git tag -a "$tag" -m "ABTV $tag"
+git bundle create releases/abtv-main.bundle main "refs/tags/$tag"
+git bundle verify releases/abtv-main.bundle
+```
+
+6. 仅在获准远程发布时，从正式仓库执行 `git push origin main` 和 `git push origin "refs/tags/$tag"`。只有推送 v* 标签触发发布。普通分支推送和 PR 不触发。检查 Actions 的 Android Release 任务。工作流校验标签和重复 Release，计算编号，执行测试与 Lint、构建和签名，发布 arm64-v8a 与 armeabi-v7a 两个 APK、SHA256SUMS 和 build.number。签名步骤结束后清理临时密钥库。
+7. 失败时查看对应步骤。先核对签名配置、上版编号和日志章节。未发布的同一提交可重跑失败任务。已发布版本发现问题时发布下一版本。
+
+## 发版后验证
+
+用 `gh release view "$tag"` 比对标签、中文说明和四个附件，执行 `gh release download "$tag" -D "$dir"` 下载至预先创建的空目录。在该目录运行 `sha256sum -c SHA256SUMS`。逐包检查 aapt2 dump badging、apksigner verify --print-certs。确认 com.sarklam.abtv、最低 API 28、versionName 与标签对应、versionCode 等于附件编号且高于上版、单一 ABI、原证书、LAUNCHER 与 LEANBACK_LAUNCHER 均存在。
+
+设备验收由监督方在匹配 ABI 的授权设备上完成。检查首次安装和覆盖安装成功，系统设置中的版本正确，电视与普通桌面可见并能启动。复核旧偏好、遥控焦点、横竖屏、触摸播放和错误上报脱敏。当前本机不运行模拟器，未测项目明确标注。
+
+## 后续应用内更新
+
+目前不实现。将来使用可信 Release 元数据、按系统支持的 ABI 选包、按 versionCode 判断升级，校验哈希、证书连续性与包名。区分预发布渠道，处理下载中断、安装授权、失败回退及防降级。禁止在客户端嵌入签名私钥或 GitHub 写入凭证。

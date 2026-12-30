@@ -24,9 +24,19 @@ data class Options(val quality: Int = 80, val speed: Float = 1f, val bullets: Bo
     val startup: Int = 0, val scale: Int = 100, val compact: Boolean = false,
     val focusZoom: Boolean = true, val showViews: Boolean = true, val showAuthor: Boolean = true,
     val black: Boolean = false, val theme: String = "", val historyLimit: Int = 150, val saveSearch: Boolean = true,
-    val saveHistory: Boolean = true, val showDetails: Boolean = true
+    val saveHistory: Boolean = true, val showDetails: Boolean = true,
+    val skipMode: Int = 0, val skipTypes: Set<String> = setOf("sponsor"),
+    val cellularQuality: Int = 0, val blockColor: Boolean = false, val blockedWords: String = ""
 ) {
-    fun startQuality() = if (quickStart) minOf(quality, 32) else quality
+    fun startQuality(cellular: Boolean = false): Int {
+        val target = if (cellular && cellularQuality > 0) cellularQuality else quality
+        return if (quickStart) minOf(target, 32) else target
+    }
+    fun filterBullets(all: List<Bullet>): List<Bullet> {
+        val words = blockedWords.split(',', '，', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+        val visible = all.filter { b -> (!blockColor || b.color == 0xffffff) && words.none { it in b.text } }
+        return if (hideRepeats) visible.distinctBy { it.text } else visible
+    }
     fun seekMs(dir: Int) = 1000L * if (dir > 0) forward else -backward
 }
 

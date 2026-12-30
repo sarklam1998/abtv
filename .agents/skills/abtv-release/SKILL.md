@@ -87,7 +87,7 @@ git bundle verify releases/abtv-main.bundle
 
 用 `gh release view "$tag"` 比对标签、中文说明和四个附件，执行 `gh release download "$tag" -D "$dir"` 下载至预先创建的空目录。在该目录运行 `sha256sum -c SHA256SUMS`。逐包检查 aapt2 dump badging、apksigner verify --print-certs。确认 com.sarklam.abtv、最低 API 28、versionName 与标签对应、versionCode 等于附件编号且高于上版、单一 ABI、原证书、LAUNCHER 与 LEANBACK_LAUNCHER 均存在。
 
-设备验收由监督方在匹配 ABI 的授权设备上完成。检查首次安装和覆盖安装成功，系统设置中的版本正确，电视与普通桌面可见并能启动。复核旧偏好、遥控焦点、横竖屏、触摸播放和错误上报脱敏。当前本机不运行模拟器，未测项目明确标注。
+设备验收由监督方在匹配 ABI 的授权设备上完成。检查首次安装和覆盖安装成功，系统设置中的版本正确，电视与普通桌面可见并能启动。复核旧偏好、遥控焦点、手机与平板及电视的横屏锁定、触摸播放和错误上报脱敏。当前本机不运行模拟器，未测项目明确标注。
 
 ## 应用内更新验收
 

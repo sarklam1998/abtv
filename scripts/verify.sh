@@ -15,6 +15,12 @@ for abi in arm64-v8a armeabi-v7a; do
     grep -Fxq "native-code: '$abi'" <<<"$badging"
     grep -Fxq "minSdkVersion:'28'" <<<"$badging"
     grep -Eq "^application: label='ABTV' icon='[^']+' banner='[^']+'" <<<"$badging"
+    # Android ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE = 0.
+    grep -Eq 'android:screenOrientation\([^)]*\)=0$' <<<"$tree"
+    grep -Eq 'android:resizeableActivity\([^)]*\)=false$' <<<"$tree"
+    grep -Fq "uses-feature: name='android.hardware.screen.landscape'" <<<"$badging"
+    grep -Fq "uses-feature-not-required: name='android.hardware.touchscreen'" <<<"$badging"
+    if grep -Fq 'android.hardware.screen.portrait' <<<"$tree"; then exit 1; fi
     for category in LEANBACK_LAUNCHER LAUNCHER; do
         grep -Fq "android.intent.category.$category" <<<"$tree"
     done

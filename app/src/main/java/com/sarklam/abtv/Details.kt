@@ -49,8 +49,7 @@ import androidx.compose.ui.semantics.*
     }
     val context = androidx.compose.ui.platform.LocalContext.current
     val width = windowWidth()
-    val stack = width < 760 || androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
-        android.content.res.Configuration.ORIENTATION_PORTRAIT
+    val compact = width < 760
     LaunchedEffect(detail, part) {
         if (prefs.preload) nav.playback.preload(video.id, detail.parts[part].cid, prefs, prefs.startQuality(context.cellular()))
     }
@@ -67,15 +66,15 @@ import androidx.compose.ui.semantics.*
         }
     }
     LazyVerticalGrid(GridCells.Fixed(gridColumns(width, prefs.columns)), state = entry.grid,
-        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(if (stack) 14.dp else 34.dp, 16.dp),
+        modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(if (compact) 14.dp else 34.dp, 16.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            AdaptivePair(stack, Modifier.fillMaxWidth(), if (stack) 12 else 24, weighted = false) { body ->
-                Cover(video.image, video.title, Modifier.fillMaxWidth(if (stack) 1f else .43f).aspectRatio(16f/9)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 24.dp)) {
+                Cover(video.image, video.title, Modifier.fillMaxWidth(if (compact) .36f else .43f).aspectRatio(16f/9)
                     .clip(Corners).background(palette.panel).pointerInput(part) {
                         detectTapGestures { nav.playing = part }
                     })
-                Column(body, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)) {
                             Label("‹ 返回", 15, palette.accent, true, modifier = Modifier.focusProperties { canFocus = false }

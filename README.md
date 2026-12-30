@@ -1,8 +1,8 @@
-# ABTV 0.0.3
+# ABTV 0.0.4
 
 ![ABTV](app/src/main/res/drawable-xhdpi/banner.png)
 
-非官方哔哩哔哩 Android TV 与平板客户端，包名 `com.sarklam.abtv`。支持横竖屏、简体中文及六套主题。支持 Android 9（API 28）及以上，电视桌面和普通桌面均有入口。无需触摸屏。
+非官方哔哩哔哩 Android TV 与平板客户端，包名 `com.sarklam.abtv`。固定横屏显示，支持简体中文及六套主题。支持 Android 9（API 28）及以上，电视桌面和普通桌面均有入口。无需触摸屏。
 
 ## 安装与操作
 
@@ -10,10 +10,10 @@
 
 | 安装包 | 适用系统 |
 | --- | --- |
-| `abtv-0.0.3-arm64-v8a.apk` | 支持 arm64-v8a 的电视、盒子、手机和平板 |
-| `abtv-0.0.3-armeabi-v7a.apk` | 只提供 32 位 ARM 运行环境的设备 |
+| `abtv-0.0.4-arm64-v8a.apk` | 支持 arm64-v8a 的电视、盒子、手机和平板 |
+| `abtv-0.0.4-armeabi-v7a.apk` | 只提供 32 位 ARM 运行环境的设备 |
 
-两个包共用签名与版本号，分别只包含对应架构的原生库。校验文件为 `releases/SHA256SUMS`。例如，在仓库根目录执行 `adb install -r releases/abtv-0.0.3-arm64-v8a.apk`。
+两个包共用签名与版本号，分别只包含对应架构的原生库。校验文件为 `releases/SHA256SUMS`。例如，在仓库根目录执行 `adb install -r releases/abtv-0.0.4-arm64-v8a.apk`。
 
 - 用上下键选择左侧栏目，按右键或确定进入。返回键从内容区回到导航，再回到首页，最后退出。
 - 首页为分页热门流，滚动至底部自动加载。顶部可刷新，失败时可重试。排行支持热门前 50 条按播放、点赞或投币排序，另有入站必刷、全站榜。
@@ -23,7 +23,7 @@
 
 ### 触摸与平板
 
-支持 Android 9 以上 ARM 手机、平板及电视。窄屏使用顶部导航和横向设置分类，宽屏保留电视侧栏。竖屏详情页将封面排在简介上方。屏幕旋转和分屏调整由当前 Activity 处理，播放器沿用原播放实例。
+手机、平板和电视统一使用横屏。较窄的横屏使用顶部导航和横向设置分类，宽屏保留电视侧栏。详情页并排显示封面与简介。部分大屏设备的系统多窗口模式可能覆盖应用的方向限制。
 
 播放时轻触画面展开或收起控制栏，双击暂停或继续，横滑预览进度并在松手时定位。进度条支持点按和拖动。画质、倍速、弹幕、选集、下一 P、返回均可触控。移动网络可单独设置起播清晰度，默认跟随通用画质。网络状态权限用于判断蜂窝连接。
 
@@ -62,11 +62,11 @@ DSN 通过 Gradle 属性 SENTRY_DSN、同名环境变量或工程外 `../abtv-si
 
 ## 版本和发版
 
-当前版本对应的标签命名为 `v0.0.3`。版本名取自 `VERSION`，每段一位，0.0.9 后为 0.1.0，0.9.9 后为 1.0.0，9.9.9 后停止自动升级。用 `python3 scripts/version.py next` 预览，在准备下一版时执行 `python3 scripts/version.py bump`，然后编辑 [CHANGELOG.md](CHANGELOG.md) 并用 `python3 scripts/notes.py` 核对当版说明。
+当前版本对应的标签命名为 `v0.0.4`。版本名取自 `VERSION`，每段一位，0.0.9 后为 0.1.0，0.9.9 后为 1.0.0，9.9.9 后停止自动升级。用 `python3 scripts/version.py next` 预览，在准备下一版时执行 `python3 scripts/version.py bump`，然后编辑 [CHANGELOG.md](CHANGELOG.md) 并用 `python3 scripts/notes.py` 核对当版说明。
 
 `build.number` 记录 Android versionCode，设置页以“版本名 (构建编号)”展示。使用标准 assembleDebug、assembleRelease 或 build 任务时，每次 Gradle 调用分配一个编号，双 ABI 一致。计数在配置时预留，失败可跳号，测试及依赖准备不单独占号。保留此文件并提交，跨机器重建时应把已发布的最新编号传给 `ABTV_PREVIOUS_BUILD` 作为下限。升级关系以相同证书和更高 versionCode 为准。
 
-[Android Release 工作流](.github/workflows/release.yml) 仅在推送匹配 `v*` 的标签时运行。普通分支推送、PR 和手动操作均不会触发。标签必须与 `VERSION` 对应，例如 `v0.0.3`。发布前更新 CHANGELOG、核对 `python3 scripts/notes.py` 和版本号，确认提交后创建版本标签。仅在获准发布时推送标签。
+[Android Release 工作流](.github/workflows/release.yml) 仅在推送匹配 `v*` 的标签时运行。普通分支推送、PR 和手动操作均不会触发。标签必须与 `VERSION` 对应，例如 `v0.0.4`。发布前更新 CHANGELOG、核对 `python3 scripts/notes.py` 和版本号，确认提交后创建版本标签。仅在获准发布时推送标签。
 
 工作流运行单测及 Release Lint，构建、签名并验证两种 ABI，在 GitHub Release 附带 arm64-v8a 和 armeabi-v7a APK、SHA256SUMS 与 build.number。CI 结合仓库计数与上一份 Release 的编号分配新的 versionCode，因此重新构建的包可能与本地交付包编号不同。已存在的 Release 不会被覆盖。
 
